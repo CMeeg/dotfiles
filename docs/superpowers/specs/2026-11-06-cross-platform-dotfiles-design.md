@@ -22,6 +22,7 @@ The repo manages dotfiles for Debian on WSL with GNU Stow, plus bash `install.sh
 ## Non-goals
 
 - Adopting chezmoi, dotter, dotdrop or similar. They were researched; chezmoi was closest, but its features depend on its own source naming, and copy-back would still have needed custom code. The user prefers plain files and owning a small amount of code.
+- Adopting mise (mise.jdx.dev) and `mise bootstrap` for dotfiles, packages or tools. Reviewed 2026-11-27, after Stage 1 was built: it has per-OS targets, copy mode and system packages (apt, winget), but `mise dot add` refuses to copy a template back into the repo, so there's no copy-back with placeholders; when both sides of a copy have changed, it warns and overwrites rather than merging; and removing an entry from its config never uninstalls anything, while `state = "absent"` doesn't cover apt or winget, so it can't replace `retire.ps1`. It would also mean running tools through mise rather than familiar ones such as fnm, which is a bigger buy-in than the user wants to ask of themselves or a team.
 - A key-by-key JSON merge engine. Merging is line-based with `git merge-file` (see below).
 - OS-specific overrides inside config files. YAGNI for now. If they're ever needed, the user prefers seeing differences inline in one file over separate per-OS override files.
 - Avoiding the noise from local-only entries in the sync report (see Parked ideas). The user edits these files rarely and will live with it at first.
@@ -212,6 +213,7 @@ Local-only entries (GitKraken's marketplace path, herdr's hook) differ from the 
 2. **A local-only list in the manifest:** per-file JSON paths (e.g. `extraKnownMarketplaces.gitkraken`) hidden from the report and never copied back. Explicit and shared, but needs keeping up to date.
 3. **"Mark as local" during sync:** remembered in that machine's state. No list to write, but each machine has to learn it once.
 4. **Spot the home path:** treat any setting not in the repo that contains this machine's home path as local. No config, but it's a guess and could hide a setting you meant to share.
+5. **Fold keys the repo has never had** (2026-11-27, borrowed from mise's `merge` entries, which own only the keys in their source). For JSON and JSONC files, the report folds any key that's live but in neither the repo nor the last-applied copy into one line in place of the diff, e.g. `- ~/.claude/settings.json: 1 local-only key (hooks)`. Only the report changes: files are still written with the line-based three-way merge, so removals and edits to repo keys show in full, and it isn't a key-by-key merge engine. No list to maintain, but like option 4 it hides the content of a new setting you meant to share (the key name still shows), so the report needs a way to show the folded keys and offer copy-back. Not copied from mise: it replaces arrays whole and leaves keys removed from the source on the machine, both of which break "the repo holds the intended settings".
 
 ## Left to the builder
 
