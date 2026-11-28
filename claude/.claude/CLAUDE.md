@@ -11,7 +11,7 @@ These are my defaults in every repository. A repository's own `AGENTS.md` or `CL
   - **Preparing them for me:** you can prepare instructions, a script, or a CLI command or API request for me to run, documented in full: what each part does, its risks, and its undo or that it can't be undone. Offer one for a step that can be undone; for one that's destructive or can't be undone, only when I ask.
   - **What you run against a live system:** other commands (no admin rights, nothing destructive, can be undone) only once I've approved them, e.g. on a change list; read-only checks too, as a list I approve before you run them.
   - **A command longer than one line:** I can't paste multi-line blocks, so put it in a script in your scratch folder, check it parses, and give me the one line that runs it, with the script's full path.
-- **Databases:** a database interaction (applying a migration, writing or deleting rows, smoke tests against a real database) is mine, as above, even when an approved plan includes it: prepare it and explain it, and I run it. In a plan, mark such steps as mine.
+- **Databases:** a database interaction (applying a migration, writing or deleting rows, smoke tests against a real database) is mine, as above, even when an approved plan includes it: prepare it and explain it, and I run it. In a plan, mark such steps as the developer's, not Claude's (a role, never my name).
 - **Dependencies:** I'm not against adding them, but ask first: what it's for, why it beats what's already installed or a few lines of our own, and whether something already planned will replace it. Flag every dependency you add in your summary.
 
 ## Scope and follow-ups
@@ -57,6 +57,7 @@ These are my defaults in every repository. A repository's own `AGENTS.md` or `CL
 
 - **Explain with examples.** Use a concrete before-and-after when describing a change or a finding, define a term where it first appears, and avoid shorthand I haven't seen. Say which side of a comparison is which. If a design depends on how something behaves at runtime, state that behaviour.
 - **Write for the reader.** Work out who will read a document before writing it; leave out what's internal to us, already settled, or not theirs to act on, and avoid wording that implies something unflattering or that could be misread.
+- **Roles, not names, in shared documents.** In plans, specs and other docs others will read, refer to people by role ("the developer", "the team member who reported it"), including template slots such as author, reviewer or owner; leave a slot out rather than fill it with a name. A name stays only where I wrote it in myself. A tool's own author byline is fine.
 - **Prose files:** don't hard-wrap paragraphs or list items in Markdown or other prose; write each as one line and let the editor wrap it.
 
 ## Secrets and subagents

@@ -23,6 +23,7 @@ These setup instructions are for wsl2.
     * Open WT - this should automatically create profiles including for wsl
     * Copy the wsl profile from the generated `settings.json` into your `settings.json`
     * Replace the generated `settings.json` with your updated `settings.json`
+  * The generated profile's `guid` and `source` depend on how the distro was installed, so they can differ from the Debian profile in `windows-terminal/settings.json`: a distro from the `Debian.Debian` package gets one from Terminal's own WSL generator (`"source": "Windows.Terminal.Wsl"`), while one installed by `wsl --install -d Debian` can get one that WSL generates (`"source": "Microsoft.WSL"`) *(seen on two machines; the cause is inferred, unverified)*. If the repo's Debian profile doesn't appear, keep the generated one
 * Open the wsl distro profile in Windows Terminal
 * Follow [linux](../linux/README.md) setup steps to setup your distro
 * Install [WSL UI](https://wsl-ui.octasoft.co.uk/downloads)

@@ -47,6 +47,20 @@
   "editor.minimap.enabled": false,
   "editor.renderWhitespace": "all",
   "editor.wordWrap": "on",
+  "explorer.fileNesting.patterns": {
+    "*.ts": "${capture}.js",
+    "*.js": "${capture}.js.map, ${capture}.min.js, ${capture}.d.ts",
+    "*.jsx": "${capture}.js",
+    "*.tsx": "${capture}.ts",
+    "tsconfig.json": "tsconfig.*.json",
+    "package.json": "package-lock.json, yarn.lock, pnpm-lock.yaml, bun.lockb, bun.lock",
+    "*.sqlite": "${capture}.${extname}-*",
+    "*.db": "${capture}.${extname}-*",
+    "*.sqlite3": "${capture}.${extname}-*",
+    "*.db3": "${capture}.${extname}-*",
+    "*.sdb": "${capture}.${extname}-*",
+    "*.s3db": "${capture}.${extname}-*"
+  },
   "git.autofetch": true,
   "git.mergeEditor": true,
   "git.openRepositoryInParentFolders": "never",
@@ -66,12 +80,14 @@
     "https://www.schemastore.org": true
   },
   "markdown.extension.toc.updateOnSave": false,
+  "mssql.autoDisableNonTSqlLanguageService": true,
   "mssql.connectionGroups": [
     {
       "name": "ROOT",
       "id": "ROOT"
     }
   ],
+  "mssql.connections": [],
   "powershell.analyzeOpenDocumentsOnly": true,
   "powershell.codeFormatting.avoidSemicolonsAsLineTerminators": true,
   "powershell.integratedConsole.showOnStartup": false,
@@ -79,6 +95,7 @@
   "powershell.promptToUpdatePowerShell": false,
   "powershell.startAutomatically": false,
   "redhat.telemetry.enabled": false,
+  "remote.autoForwardPortsSource": "hybrid",
   "svelte.ask-to-enable-ts-plugin": false,
   "svelte.enable-ts-plugin": false,
   "svg.preview.mode": "svg",
