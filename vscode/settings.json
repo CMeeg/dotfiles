@@ -10,7 +10,6 @@
     ".agents/skills": true,
     "~/.agents/skills": true
   },
-  "chat.commandCenter.enabled": false,
   "chat.detectParticipant.enabled": false,
   "chat.disableAIFeatures": true,
   "chat.editor.wordWrap": "on",
@@ -23,10 +22,6 @@
     "~/.agents/instructions": true
   },
   "chat.mcp.gallery.enabled": true,
-  "chat.promptFilesLocations": {
-    ".agents/prompts": true,
-    "~/.agents/prompts": true
-  },
   "chat.tools.urls.autoApprove": {
     "https://code.visualstudio.com": true,
     "https://github.com/microsoft/vscode/wiki/*": true,
@@ -37,11 +32,6 @@
   "chat.useNestedAgentsMdFiles": true,
   "chat.viewSessions.orientation": "stacked",
   "csharp.experimental.debug.hotReload": true,
-  "cSpell.diagnosticLevel": "Hint",
-  "cSpell.enabledFileTypes": {
-    "markdown": true
-  },
-  "cSpell.language": "en-GB",
   "diffEditor.ignoreTrimWhitespace": true,
   "editor.bracketPairColorization.enabled": true,
   "editor.bracketPairColorization.independentColorPoolPerBracketType": true,
@@ -60,12 +50,6 @@
   "git.autofetch": true,
   "git.mergeEditor": true,
   "git.openRepositoryInParentFolders": "never",
-  "github.copilot.enable": {
-    "*": false,
-    "markdown": false,
-    "plaintext": false,
-    "scminput": false
-  },
   "js/ts.updateImportsOnFileMove.enabled": "never",
   "json.schemaDownload.trustedDomains": {
     "https://aka.ms": true,

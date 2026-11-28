@@ -1,13 +1,5 @@
 # Font: https://www.nerdfonts.com/ - JetBrainsMono Nerd Font
 
-# omp
-# https://ohmyposh.dev/
-# https://community.chocolatey.org/packages/oh-my-posh
-
-# $documentsPath = [Environment]::GetFolderPath('MyDocuments')
-
-# oh-my-posh init pwsh --config "$documentsPath\PowerShell\meeg.omp.json" | Invoke-Expression
-
 # Starship
 # https://starship.rs/guide/#%F0%9F%9A%80-installation
 
@@ -39,14 +31,6 @@ $ChocolateyProfile = "$env:ChocolateyInstall\helpers\chocolateyProfile.psm1"
 if (Test-Path($ChocolateyProfile)) {
   Import-Module "$ChocolateyProfile"
 }
-
-# Corepack
-function yarn { corepack yarn $args }
-function yarnpkg { corepack yarnpkg $args }
-function pnpm { corepack pnpm $args }
-function pnpx { corepack pnpx $args }
-function npm { corepack npm $args }
-function npx { corepack npx $args }
 
 # Aliases
 if (!(Test-Path alias:which)) {

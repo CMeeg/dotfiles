@@ -2,15 +2,110 @@
 
 ## windows setup
 
-These setup instructions are for Windows 11.
+These setup instructions are for Windows 11, in the order to follow on a fresh machine. Install with [winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/) (it comes with Windows 11 as App Installer) wherever a winget package exists, rather than the Microsoft Store or Chocolatey; the rest use their own installers. A machine set up earlier may have Chocolatey copies of some of these tools; don't install one tool from both.
 
+Run the `winget install` commands in an ordinary terminal; an installer that installs for all users asks for elevation itself. Open a new terminal after an install before using the command it added, so the new `PATH` applies.
+
+### windows settings
+
+* Turn on long paths (administrator PowerShell). Git handles long paths itself with `core.longpaths` from `git/.gitconfig`; this setting lets other tools, such as Node and Python, use them too ([Maximum path length limitation](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation))
+  * `New-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force`
+* Let Windows PowerShell run local scripts, so it loads the profile below (its default on Windows 11 is `Restricted`; PowerShell 7's is already `RemoteSigned`)
+  * In Windows PowerShell: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+* Create the folder new terminal tabs start in (`windows-terminal/settings.json` sets it)
+  * `New-Item -ItemType Directory $env:USERPROFILE\Projects`
+
+### git and the dotfiles repo
+
+* Install [Git for Windows](https://git-scm.com/downloads/win) (Claude Code's Bash tool and the status line use its Git Bash)
+  * `winget install --id Git.Git`
+* Clone this repo to `%USERPROFILE%\.dotfiles` (Windows has its own clone, separate from WSL's); the steps below copy files from it
+  * `git clone https://github.com/<user>/dotfiles.git $env:USERPROFILE\.dotfiles`
+* Copy git config
+  * `git/.gitconfig` -> `%USERPROFILE%\.gitconfig`
+  * Git for Windows also has a system config (`C:\Program Files\Git\etc\gitconfig`) with the installer's choices, which may include `core.autocrlf=true`, `pull.rebase=false` and `init.defaultBranch=master` *(seen on a Chocolatey install; a winget install may differ)*, and `credential.helper=manager` ([Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager)). `.gitconfig` overrides the first three; the credential helper comes only from the system config. Check with `git config --show-origin --get pull.rebase` (it should print `true` from `.gitconfig`)
+
+### vscode
+
+* Install [VS Code](https://code.visualstudio.com/) (the default is a per-user install; `.gitconfig` uses `code` as git's editor)
+  * `winget install --id Microsoft.VisualStudioCode`
+* Copy VS Code settings
+  * `vscode/settings.json` -> `%APPDATA%\Code\User\settings.json`
+* Install the extensions in [`vscode/extensions.txt`](../vscode/extensions.txt) (one id per line; `ms-vscode-remote.remote-wsl` is the one WSL needs)
+  * `Get-Content $env:USERPROFILE\.dotfiles\vscode\extensions.txt | ForEach-Object { code --install-extension $_ }` (in a new terminal, so `code` is on `PATH`)
+
+### powershell and windows terminal
+
+* Install [PowerShell 7](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows)
+  * `winget install --id Microsoft.PowerShell`
+* Windows Terminal comes with Windows 11; to install or update it
+  * `winget install --id Microsoft.WindowsTerminal`
+* Install the fonts: JetBrains Mono and its Nerd Font (the Terminal, VS Code and the prompt use the Nerd Font; GitKraken uses JetBrains Mono)
+  * `winget install --id DEVCOM.JetBrainsMonoNerdFont`
+  * JetBrains Mono has no winget package: download it from [JetBrains Mono](https://www.jetbrains.com/lp/mono/), unzip it, select the files in `fonts/ttf` and choose *Install*
+* Copy Windows Terminal config, with Windows Terminal closed (copy it from File Explorer, or from a Windows PowerShell window started from the Start menu)
+  * `windows-terminal/settings.json` -> `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json`
+  * Windows Terminal rewrites the file in its own format (4-space indents), so a diff against the repo shows formatting changes even when the settings are the same
+* Make Windows Terminal the default terminal
+  * In Windows Terminal: Settings → Startup → Default terminal application: Windows Terminal
 * Install [Starship](https://starship.rs/)
-  * `choco install starship`; or
   * `winget install --id Starship.Starship`
 * Copy Starship config
-  * `starship/.config/starship.toml` -> `~/.config/starship.toml`
+  * `starship/.config/starship.toml` -> `%USERPROFILE%\.config\starship.toml`
+
+### node, python and other runtimes
+
+* Install Node.js LTS as the system Node
+  * `winget install --id OpenJS.NodeJS.LTS`
+* Install [fnm](https://github.com/Schniz/fnm) for projects that need another Node version (the profile below runs `fnm env --use-on-cd`, so a project's `.node-version` or `.nvmrc` switches to it)
+  * `winget install --id Schniz.fnm`
+  * `fnm default system` - make the winget Node the default in new shells, so fnm only steps in for projects that ask for another version *(unverified: `fnm list` shows `system`, but `fnm default system` hasn't been tried)*
+* Install [pnpm](https://pnpm.io/)
+  * `winget install --id pnpm.pnpm`
+  * A project that pins pnpm in `package.json`'s `packageManager` field gets that version: pnpm switches to it itself (its `pmOnFail` setting decides how). Corepack isn't needed (Node 25 and later don't include it; `npm install -g corepack` adds it for a project that does need it)
+* Install Python, the latest 3.x (Claude Code uses `python`; see [Claude Code → Windows](../claude/README.md#windows))
+  * `winget install --id Python.Python.3.15` (`winget search --id Python.Python.3` lists the versions)
+* Install the .NET SDK of each supported major version (only .NET 10 since .NET 8 and 9 reached end of support on 2026-11-10: [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)); install an older SDK only when a project needs it
+  * `winget install --id Microsoft.DotNet.SDK.10`
+* Install the [Aspire CLI](https://aspire.dev/get-started/install-cli/) (the `aspire` plugin's skills use it but never install it)
+  * `winget install --id Microsoft.Aspire`
+* Install Ruby, the latest version
+  * `winget install --id RubyInstallerTeam.Ruby.4.0` (`winget search --id RubyInstallerTeam` lists the versions; the `RubyWithDevKit` packages add MSYS2 for gems that build native extensions)
 * Install [jq](https://jqlang.org/) (coding agents use it to read JSON, and the Claude Code status line needs it: see [Status line](../claude/README.md#status-line))
   * `winget install --id jqlang.jq`
+
+### powershell profile
+
+* Copy the PowerShell profile to both PowerShell 7 and Windows PowerShell (it starts Starship and fnm, installed above)
+  * `powershell/Microsoft.PowerShell_profile.ps1` -> the path `$PROFILE` prints in each: `Documents\PowerShell\Microsoft.PowerShell_profile.ps1` for PowerShell 7 and `Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` for Windows PowerShell
+  * When OneDrive backs up Documents, the folder is under OneDrive (e.g. `%USERPROFILE%\OneDrive\Documents`), so use the path `$PROFILE` prints rather than typing it
+  * On its first run the profile installs the [Terminal-Icons](https://github.com/devblackops/Terminal-Icons) module, which asks to trust the PowerShell Gallery (and, in Windows PowerShell, to install the NuGet provider)
+
+### wsl
+
+* See [wsl](../wsl/README.md). Docker Desktop, the herdr app, the dev proxy and Tailscale below all expect WSL and its distro to be set up.
+
+### other tools
+
+* Install the Azure tools
+  * `winget install --id Microsoft.AzureCLI`
+  * `winget install --id Microsoft.Azd` - Azure Developer CLI
+* Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) (it uses WSL 2 and adds its own `docker-desktop` distro)
+  * `winget install --id Docker.DockerDesktop`
+* Install [1Password](https://1password.com/downloads/windows)
+  * `winget install --id AgileBits.1Password`
+* Install [NextDNS](https://nextdns.io/) (optional; some dev proxy and Tailscale steps exist only because of a DNS filter: see [DNS filters](../dev-proxy/README.md#optional-dns-filters))
+  * `winget install --id NextDNS.NextDNS`
+* Install [7-Zip](https://www.7-zip.org/)
+  * `winget install --id 7zip.7zip`
+* Install [Beyond Compare](https://www.scootersoftware.com/)
+  * `winget install --id ScooterSoftware.BeyondCompare.5`
+* Install [PowerToys](https://learn.microsoft.com/en-us/windows/powertoys/)
+  * `winget install --id Microsoft.PowerToys`
+* Install [pgAdmin](https://www.pgadmin.org/)
+  * `winget install --id PostgreSQL.pgAdmin`
+* Install [GitKraken](https://www.gitkraken.com/), then follow [gitkraken](../gitkraken/README.md)
+  * `winget install --id Axosoft.GitKraken`
 
 ### herdr
 
@@ -70,24 +165,3 @@ To reach this machine, its WSL distro and its dev servers from your phone or oth
 ### claude code
 
 * See [Claude Code → Windows](../claude/README.md#windows). It runs alongside the WSL install without clashing.
-
-### vscode
-
-* Install extensions
-  * `ms-vscode-remote.remote-wsl` - WSL
-
-### opencode desktop
-
-* [Download OpenCode Desktop](https://opencode.ai/download)
-* Install the desktop app
-* Run the server in wsl
-  * `cd ~/ && opencode serve --port 4096`
-* Open the desktop app
-* Settings
-  * General
-    * Theme: Dracula
-    * Code font: JetBrains Mono
-  * Servers
-    * Add server
-      * Server address: http://localhost:4096
-      * Server name: wsl

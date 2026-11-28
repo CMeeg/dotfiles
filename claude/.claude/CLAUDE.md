@@ -45,7 +45,7 @@ These are my defaults in every repository. A repository's own `AGENTS.md` or `CL
 - **Use the platform before building on it.** Before writing a hook, script or tool to enforce or automate something, check whether the platform already provides it (permissions, sandboxing, built-in settings), and use that if it fits.
 - **Configuration:** trace a new setting through every place it has to reach (local env files, templates, CI, infrastructure, deployed settings), set deployed values explicitly rather than relying on defaults, state units and the reason for any number, and check whether an existing setting already covers it before naming a new one.
 - **Scripts:** choose the language for a script by where it will run and how long it will live. A one-off for this machine can be anything; a script others will run, or one that will last, has to run on every OS the team uses (here Windows, macOS and Linux/WSL), so not bash or shell-specific syntax.
-- **Line endings:** keep a file's existing line endings when editing it (check with `grep -c $'\r' <file>` first), and watch for tools that silently convert them. New files use LF. In a new repository, suggest a `.gitattributes` that normalises them.
+- **Line endings:** keep a file's existing line endings when editing it (count its CR bytes first with `tr -cd '\r' < <file> | wc -c`, where 0 means LF; `grep -c $'\r'` can match every line, so it isn't reliable), and watch for tools that silently convert them. New files use LF. In a new repository, suggest a `.gitattributes` that normalises them.
 
 ## Verifying
 

@@ -22,7 +22,7 @@
   * If the installer warns that `%USERPROFILE%\.local\bin` isn't on your `PATH`, add it to your user `PATH` (Settings → System → About → Advanced system settings → Environment Variables)
   * Open a new terminal and run `claude --version` to verify
 * Install Python and make sure `python` is on `PATH` (see [Tips](#tips))
-  * `winget install --id Python.Python.3.13`
+  * `winget install --id Python.Python.3.15`, or the latest 3.x (`winget search --id Python.Python.3` lists them)
 * Run `claude` from a project folder and follow the prompts to sign in
 * Run `claude doctor` to check the install
 
@@ -48,7 +48,7 @@ Ground rules for keeping them separate:
 
 `sync.ps1` doesn't manage Windows files yet, so set up the config by hand.
 
-* Clone the dotfiles repo to `%USERPROFILE%\.dotfiles` on Windows as well, so `~/.dotfiles` is the same path on both. You can reach the WSL copy from Windows at `\\wsl.localhost\Debian\home\chrism\.dotfiles`.
+* Clone the dotfiles repo to `%USERPROFILE%\.dotfiles` on Windows as well, so `~/.dotfiles` is the same path on both. It's a separate clone from WSL's: work on Windows from this one, not from the WSL copy through `\\wsl.localhost\<distro>\...`.
 * Don't copy `claude/.claude/settings.json` as it is. Some of its settings are specific to one OS or one project:
   * `hooks`: hooks often run OS-specific commands, so set them up on each OS instead of copying them. For example, the `SessionStart` hook comes from [herdr](https://herdr.dev). Run `herdr integration install claude` and it adds a hook that suits the OS (a bash script in WSL, a PowerShell script on Windows).
   * `extraKnownMarketplaces` and `enabledPlugins`: some marketplaces and plugins are only there because one project needed them. Add those when you work on that project.

@@ -155,9 +155,11 @@ Tailscale runs on Windows, and forwards to WSL's SSH server and to the dev proxy
   * `fnm install --lts` - install the latest LTS
   * `fnm default <version>` - make it the default (e.g. `fnm default v26.13.0`; `fnm list` shows installed versions)
   * `node -v` - verify node is installed
-* Enable pnpm
-  * `corepack enable pnpm` - enable pnpm
+* Install [pnpm](https://pnpm.io/installation) (standalone: Node 25 and later don't include Corepack)
+  * `curl -fsSL https://get.pnpm.io/install.sh | env PNPM_NO_MODIFY_PATH=1 sh -` - install pnpm into `~/.local/share/pnpm`, with its executables in `bin` (`PNPM_NO_MODIFY_PATH=1` because `bash/.bashrc` already adds that `bin` folder to `PATH`)
+  * `reload` - reload bash (using alias)
   * `pnpm -v` - verify pnpm available
+  * A project that pins pnpm in `package.json`'s `packageManager` field gets that version: pnpm switches to it itself (its `pmOnFail` setting decides how)
 
 ### Chrome
 

@@ -20,13 +20,13 @@ These setup instructions are for wsl2.
   * N.B. If it doesn't show up automatically you may have to
     * Close WT
     * Temporarily move your WT `settings.json`
-    * Open WT - this should automatically create profiles incuding for wsl
+    * Open WT - this should automatically create profiles including for wsl
     * Copy the wsl profile from the generated `settings.json` into your `settings.json`
     * Replace the generated `settings.json` with your updated `settings.json`
 * Open the wsl distro profile in Windows Terminal
 * Follow [linux](../linux/README.md) setup steps to setup your distro
 * Install [WSL UI](https://wsl-ui.octasoft.co.uk/downloads)
-  * `winget install "WSL UI" --source msstore`
+  * `winget install --id OctasoftLtd.WSLUI`
   * Settings (leave at default if not mentioned)
     * Application
       * Terminal: Windows Terminal

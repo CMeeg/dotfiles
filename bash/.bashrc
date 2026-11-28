@@ -167,6 +167,12 @@ if [ -d "$FNM_PATH" ]; then
   eval "$(fnm env --use-on-cd --shell bash)"
 fi
 
+# pnpm (standalone, so it doesn't depend on the active Node version)
+export PNPM_HOME="$HOME/.local/share/pnpm"
+if [ -d "$PNPM_HOME/bin" ]; then
+  export PATH="$PNPM_HOME/bin:$PATH"
+fi
+
 # opencode
 export PATH="$HOME/.opencode/bin:$PATH"
 
