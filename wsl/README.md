@@ -5,8 +5,8 @@
 These setup instructions are for wsl2.
 
 * Install, or update, wsl (run from admin prompt, or using sudo)
-  * `wsl --install` - install wsl
-  * `wsl --update` - update wsl kernel and important components
+  * `wsl --install` - install wsl (by hand: it needs an administrator prompt and a restart)
+  * `wsl --update` - update wsl kernel and important components (`update.ps1` runs it on Windows)
 * Check that you have a Linux distro installed, and if not install one (this guide is currently written for `Debian`)
   * `wsl -l -v` - list installed distros
   * `wsl -l -o` - list available distros
@@ -14,20 +14,15 @@ These setup instructions are for wsl2.
 * Set default distro
   * `wsl --status` - check operating status and default distro
   * `wsl --set-default <DistroName>` - set default Distro
-* Copy [`wsl/.wslconfig`](./.wslconfig) to your Windows home directory (`%USERPROFILE%\.wslconfig`), then run `wsl --shutdown` for it to take effect
+* Copy [`wsl/.wslconfig`](./.wslconfig) to your Windows home directory (`%USERPROFILE%\.wslconfig`; sync does this on Windows), then run `wsl --shutdown` for it to take effect
   * `instanceIdleTimeout=-1` stops WSL shutting a distro down once its last `wsl.exe` terminal closes, so agents and sshd keep running for SSH clients such as the Herdr app. The distro then runs until `wsl --shutdown` or a reboot; remove the line to go back to WSL's default (15 seconds idle)
-* Add wsl distro as a Windows Terminal profile
-  * N.B. If it doesn't show up automatically you may have to
-    * Close WT
-    * Temporarily move your WT `settings.json`
-    * Open WT - this should automatically create profiles including for wsl
-    * Copy the wsl profile from the generated `settings.json` into your `settings.json`
-    * Replace the generated `settings.json` with your updated `settings.json`
-  * The generated profile's `guid` and `source` depend on how the distro was installed, so they can differ from the Debian profile in `windows-terminal/settings.json`: a distro from the `Debian.Debian` package gets one from Terminal's own WSL generator (`"source": "Windows.Terminal.Wsl"`), while one installed by `wsl --install -d Debian` can get one that WSL generates (`"source": "Microsoft.WSL"`) *(seen on two machines; the cause is inferred, unverified)*. If the repo's Debian profile doesn't appear, keep the generated one
-* Open the wsl distro profile in Windows Terminal
+* Windows Terminal's Debian profile is the repo's own, in `windows-terminal/settings.json`: it runs `wsl.exe -d Debian --cd ~/projects`, so it works however the distro was installed, and `"disabledProfileSources": ["Windows.Terminal.Wsl"]` stops Terminal adding its own generated WSL and `docker-desktop` profiles
+  * A distro installed with `wsl --install -d Debian` can also get a profile that WSL itself generates (`"source": "Microsoft.WSL"`), which `disabledProfileSources` doesn't cover *(seen on one machine; unverified whether its `guid` is the same everywhere)*. If it shows up, hide it with an entry under its `guid` with `"hidden": true`
+* Open the Debian profile in Windows Terminal
 * Follow [linux](../linux/README.md) setup steps to setup your distro
-* Install [WSL UI](https://wsl-ui.octasoft.co.uk/downloads)
+* Install [WSL UI](https://wsl-ui.octasoft.co.uk/downloads) (`install.ps1` does this on Windows)
   * `winget install --id OctasoftLtd.WSLUI`
+  * Not the Microsoft Store copy, or one from its own installer: winget can't match those to this id, so `install.ps1` would add a second copy. Uninstall one of those first
   * Settings (leave at default if not mentioned)
     * Application
       * Terminal: Windows Terminal

@@ -28,6 +28,7 @@ Then run [`bootstrap.sh`](../bootstrap.sh), which installs PowerShell 7 from Mic
 # Then open a new terminal to reload your shell
 ```
 
+> Besides the apt packages and tools below, it installs [uv](#python) (and the latest Python through it) and [pnpm](https://pnpm.io/installation), with their installers' `PATH` edits turned off, as `bash/.bashrc` puts them on `PATH`; `update.ps1` runs `uv self update`, `uv python upgrade` and `pnpm self-update`.
 > Once PowerShell is installed, run the installer directly with `pwsh ./install.ps1` (`-WhatIf` to preview, `-SkipRetire` to skip the retire steps).
 > It is idempotent: completed steps are skipped on re-run.
 > On the first run, files the repo manages that already exist and differ from the repo (e.g. Debian's default `~/.bashrc`) are backed up to `~/.local/state/dotfiles/backup/` and replaced.

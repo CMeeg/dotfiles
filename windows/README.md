@@ -1,8 +1,55 @@
 # windows
 
-## windows setup
+## Automated setup
 
-These setup instructions are for Windows 11, in the order to follow on a fresh machine. Install with [winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/) (it comes with Windows 11 as App Installer) wherever a winget package exists, rather than the Microsoft Store or Chocolatey; the rest use their own installers. A machine set up earlier may have Chocolatey copies of some of these tools; don't install one tool from both.
+On a fresh Windows 11 machine, in an ordinary terminal (not as administrator):
+
+1. Install Git for Windows: `winget install --id Git.Git --custom '/COMPONENTS="gitlfs,assoc,assoc_sh"'` (see [git and the dotfiles repo](#git-and-the-dotfiles-repo) for the components)
+2. In a new terminal, clone the repo: `git clone https://github.com/<user>/dotfiles.git $env:USERPROFILE\.dotfiles`
+3. `cd $env:USERPROFILE\.dotfiles`, then `powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1`
+   * `-WhatIf` previews instead; it still installs PowerShell 7, which the preview runs in
+   * Open a new terminal afterwards, so the new `PATH` and profile apply
+
+[`bootstrap.ps1`](../bootstrap.ps1) installs PowerShell 7 with winget if it's missing and runs [`install.ps1`](../install.ps1), which:
+
+* Installs the Windows packages with [winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/) (the list is in [`lib/WindowsPackages.psm1`](../lib/WindowsPackages.psm1)), the .NET SDK of each major version in active support, the newest Ruby, uv's Python, the VS Code extensions in [`vscode/extensions.txt`](../vscode/extensions.txt), Claude Code, herdr and the Herdr app, and makes the system Node fnm's default
+* Applies the dotfiles with [`sync.ps1`](../sync.ps1) (see [Syncing dotfiles](../linux/README.md#syncing-dotfiles); on Windows, a live file whose only difference is CRLF line endings counts as the same)
+* Runs the setup actions: Windows PowerShell's execution policy, Explorer showing hidden files and extensions, the projects folder (`PROJECTS_DIR`), long paths and Developer Mode (one administrator prompt, for whichever are still off), the SSH key for WSL, and herdr's Claude Code integration
+
+Installers that need administrator rights ask through UAC themselves, so a fresh install shows several prompts; declining one leaves that package or setting out and says so. `install.ps1` and `update.ps1` are safe to run again: what's already done is skipped.
+
+`pwsh ./update.ps1` (`-WhatIf` to preview) upgrades the listed winget packages (only those, not `winget upgrade --all`), installs a newly supported .NET SDK or Ruby line, updates uv's Python, WSL, Claude Code and herdr, pulls and syncs the dotfiles and runs the setup actions. `pwsh ./sync.ps1` on its own works as on Linux.
+
+### What stays manual
+
+* WSL and its distro (see [wsl](../wsl/README.md)), and the WSL side of the Herdr app: the `Host <distro>-wsl` entry in `%USERPROFILE%\.ssh\config`, and adding `id_ed25519_wsl.pub` to WSL's `~/.ssh/authorized_keys` (see [herdr app](#herdr-app))
+* The personal (taste) settings, Clipboard history and the Windows Search exclusion (see [windows settings](#windows-settings))
+* VS Code: Workspace Trust, and Settings Sync: if it's on (Accounts menu), turn off *Settings*, *Keyboard Shortcuts* and *Extensions* in *Settings Sync: Configure…*, as the repo manages all three
+* Per-machine values, none of them in the repo:
+  * `~/.gitconfig.local` for git settings that differ on this machine, e.g. `[user]` `email = <work address>`; `git/.gitconfig` includes it last, so its values win, and git ignores it when it's missing
+  * `~/.secrets.ps1` for private environment variables in PowerShell, as lines such as `$env:<NAME> = '...'`; the profile dot-sources it when it exists
+  * Windows environment variables for programs started outside a shell (Settings → System → About → Advanced system settings → Environment Variables)
+  * `PROJECTS_DIR` on a machine whose projects are elsewhere, e.g. `D:\Projects`: set it as a user variable before `install.ps1`, which otherwise sets it to `%USERPROFILE%\Projects`. Windows Terminal starts new tabs there
+* Signing in to apps and their own settings: Claude Code (`claude`), GitKraken ([gitkraken](../gitkraken/README.md)), Docker Desktop, PowerToys, 1Password and Chrome; making Windows Terminal the default terminal; pinning apps to the taskbar
+* In the Herdr app: switching to the `my-main` layout and adding the WSL machine (see [herdr app](#herdr-app))
+* Optional: [Tailscale](#tailscale-optional-personal), [NextDNS](#other-tools), the [dev proxy](#dev-proxy) and [pgAdmin](#other-tools)
+
+### Moving an existing Windows machine over
+
+For a machine set up before the scripts, which already has its own copies of the dotfiles (and maybe Chocolatey):
+
+1. Pull the repo (`git pull` in `%USERPROFILE%\.dotfiles`)
+2. `pwsh ./sync.ps1 -NoPull`, in a terminal, without `-InitialApply`: each live file that differs from the repo opens in VS Code's merge editor, so this machine's own extras can be kept. This also creates sync's state folder, so `install.ps1` doesn't back up and replace the files instead
+3. Check `pwsh ./install.ps1 -WhatIf`'s list of packages to install. A program installed outside winget that winget can't match to the list's id shows as one to install although it's there, and `install.ps1` would install a second copy: uninstall it first (e.g. a Chrome or WSL UI installed from their own sites)
+4. `pwsh ./install.ps1`
+5. If Chocolatey is installed, from an **administrator** Windows PowerShell: `powershell -ExecutionPolicy Bypass -File .\windows\remove-chocolatey.ps1` previews what happens to each Chocolatey package (a package not in its plan is reported and left alone); then run it again with `-Apply`. It keeps Chocolatey's Python 3.15 until uv's Python is installed (`-ForcePython315` overrides), and plain JetBrains Mono until `-ForceJetBrainsMono` says GitKraken uses the Nerd Font
+6. `pwsh ./update.ps1`: upgrades the programs adopted from Chocolatey with winget, and removes Aspire's script install now that winget's Aspire is there
+
+## Manual setup (reference)
+
+The steps the scripts automate, one by one, in the order to follow by hand on a fresh machine: for a machine without the scripts, or to check or redo one step. The steps under [What stays manual](#what-stays-manual) are here too.
+
+Install with winget (it comes with Windows 11 as App Installer) wherever a winget package exists, rather than the Microsoft Store or Chocolatey; the rest use their own installers. Don't install one tool from both.
 
 Run the `winget install` commands in an ordinary terminal; an installer that installs for all users asks for elevation itself. Open a new terminal after an install before using the command it added, so the new `PATH` applies.
 
@@ -10,17 +57,20 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
 
 * Turn on long paths (administrator PowerShell). Git handles long paths itself with `core.longpaths` from `git/.gitconfig`; this setting lets other tools, such as Node and Python, use them too ([Maximum path length limitation](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation))
   * `New-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force`
+* Turn on Developer Mode (administrator PowerShell; on every machine), which among other things lets a non-administrator create symlinks
+  * `New-ItemProperty -Path HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWORD -Force` (create the key first if it's missing), or Settings → System → For developers → Developer Mode
 * Let Windows PowerShell run local scripts, so it loads the profile below (its default on Windows 11 is `Restricted`; PowerShell 7's is already `RemoteSigned`)
   * In Windows PowerShell: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-* Create the folder new terminal tabs start in (`windows-terminal/settings.json` sets it)
+* Set the projects folder, where new terminal tabs start (`windows-terminal/settings.json` starts them in `%PROJECTS_DIR%`), and create it
+  * `[Environment]::SetEnvironmentVariable('PROJECTS_DIR', "$env:USERPROFILE\Projects", 'User')` (or another folder on a machine that keeps projects elsewhere, e.g. `D:\Projects`)
   * `New-Item -ItemType Directory $env:USERPROFILE\Projects`
 * Settings for development
   * File Explorer → Options → View: *Show hidden files, folders and drives* on, *Hide extensions for known file types* off
   * Settings → System → Clipboard → Clipboard history: On
-  * Settings → Privacy & security → Searching Windows → Add an excluded folder: `%USERPROFILE%\Projects`, so indexing leaves project folders (and their `node_modules`) alone
+  * Settings → Privacy & security → Searching Windows → Add an excluded folder: the projects folder (`%PROJECTS_DIR%`), so indexing leaves project folders (and their `node_modules`) alone
 * Personal settings (taste, not needed for development)
   * Settings → Apps → Installed apps: uninstall anything not wanted; Microsoft Store → Downloads: update all apps
-  * File Explorer → Options → General: *Open File Explorer to* This PC; *Privacy* options all off. Quick access: unpin Music and Videos, pin the user folder and `%USERPROFILE%\Projects`
+  * File Explorer → Options → General: *Open File Explorer to* This PC; *Privacy* options all off. Quick access: unpin Music and Videos, pin the user folder and the projects folder
   * Settings → Personalisation → Colours: Mode Dark, accent colour Automatic, *Show accent colour on Start and taskbar* and *on title bars and window borders* on
   * Settings → Personalisation → Start: *Show most used apps* on, *Show recently opened items* and *Show recommendations* off; Folders: Settings on
   * Settings → Personalisation → Taskbar: Search hidden, Widgets off, taskbar alignment Left; *Other system tray icons*: PowerToys Awake on; unpin apps not wanted
@@ -37,6 +87,7 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * `git clone https://github.com/<user>/dotfiles.git $env:USERPROFILE\.dotfiles`
 * Copy git config
   * `git/.gitconfig` -> `%USERPROFILE%\.gitconfig`
+  * It ends by including `~/.gitconfig.local`, for settings that differ on this machine (see [What stays manual](#what-stays-manual))
   * Git for Windows also has a system config (`C:\Program Files\Git\etc\gitconfig`) with the installer's choices, which may include `core.autocrlf=true`, `pull.rebase=false` and `init.defaultBranch=master` *(seen on a Chocolatey install; a winget install may differ)*, and `credential.helper=manager` ([Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager)). `.gitconfig` overrides the first three; the credential helper comes only from the system config. Check with `git config --show-origin --get pull.rebase` (it should print `true` from `.gitconfig`)
 
 ### vscode
@@ -46,7 +97,8 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
 * Copy VS Code settings and keybindings
   * `vscode/settings.json` -> `%APPDATA%\Code\User\settings.json`
   * `vscode/keybindings.json` -> `%APPDATA%\Code\User\keybindings.json` (`Alt+Shift+F` runs stylelint's autofix in CSS, SCSS and Less files)
-* Manage Workspace Trust: add `%USERPROFILE%\Projects` as a trusted folder
+* Manage Workspace Trust: add the projects folder (`%PROJECTS_DIR%`) as a trusted folder
+* If [Settings Sync](https://code.visualstudio.com/docs/configure/settings-sync) is on (Accounts menu), turn off *Settings*, *Keyboard Shortcuts* and *Extensions* in *Settings Sync: Configure…*: the repo manages all three
 * Pin VS Code to the taskbar
 * Install the extensions in [`vscode/extensions.txt`](../vscode/extensions.txt) (one id per line; `ms-vscode-remote.remote-wsl` is the one WSL needs)
   * `Get-Content $env:USERPROFILE\.dotfiles\vscode\extensions.txt | ForEach-Object { code --install-extension $_ }` (in a new terminal, so `code` is on `PATH`)
@@ -62,7 +114,8 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * `winget install --id DEVCOM.JetBrainsMonoNerdFont`
 * Copy Windows Terminal config, with Windows Terminal closed (copy it from File Explorer, or from a Windows PowerShell window started from the Start menu)
   * `windows-terminal/settings.json` -> `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json`
-  * Windows Terminal rewrites the file in its own format (4-space indents), so a diff against the repo shows formatting changes even when the settings are the same
+  * The repo keeps the file in Terminal's own format (4-space indents), as Terminal rewrites it that way
+  * Its Debian profile is the repo's own (`wsl.exe -d Debian --cd ~/projects`), and `disabledProfileSources` stops Terminal adding its generated WSL and `docker-desktop` profiles (see [wsl](../wsl/README.md))
 * Make Windows Terminal the default terminal
   * In Windows Terminal: Settings → Startup → Default terminal application: Windows Terminal
 * Pin Windows Terminal to the taskbar
@@ -85,8 +138,8 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * Install [uv](https://docs.astral.sh/uv/), which installs and updates Python the same way on Windows and Linux: `winget install --id astral-sh.uv`
   * In a new terminal: `uv python install --default` - the latest Python; uv puts its Python executables in `%USERPROFILE%\.local\bin`, and `--default` (which uv calls experimental) adds plain `python` and `python3` ones *(uv's docs don't say whether that includes `python.exe` on Windows: check `python --version` afterwards)*; `uv python upgrade` updates it to the latest patch later
   * The per-version installers (`Python.Python.3.<minor>`) aren't made for Python 3.16 or later ([Using Python on Windows](https://docs.python.org/3/using/windows.html)), so they're not used
-* Install the .NET SDK of each supported major version (only .NET 10 since .NET 8 and 9 reached end of support on 2026-11-10: [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)); install an older SDK only when a project needs it
-  * `winget install --id Microsoft.DotNet.SDK.10`
+* Install the .NET SDK of each major version in active support ([.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core); the scripts read the list from .NET's [`releases-index.json`](https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json): .NET 10 and 11 on 2026-11-29); install an older SDK only when a project needs it
+  * `winget install --id Microsoft.DotNet.SDK.<major>`, e.g. `Microsoft.DotNet.SDK.10`
 * Install the [Aspire CLI](https://aspire.dev/get-started/install-cli/) (the `aspire` plugin's skills use it but never install it)
   * `winget install --id Microsoft.Aspire`
 * Install Ruby, the latest version
@@ -100,6 +153,7 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * `powershell/Microsoft.PowerShell_profile.ps1` -> the path `$PROFILE` prints in each: `Documents\PowerShell\Microsoft.PowerShell_profile.ps1` for PowerShell 7 and `Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` for Windows PowerShell
   * When OneDrive backs up Documents, the folder is under OneDrive (e.g. `%USERPROFILE%\OneDrive\Documents`), so use the path `$PROFILE` prints rather than typing it
   * On its first run the profile installs the [Terminal-Icons](https://github.com/devblackops/Terminal-Icons) module, which asks to trust the PowerShell Gallery (and, in Windows PowerShell, to install the NuGet provider)
+  * It dot-sources `~/.secrets.ps1` when it exists, for private environment variables (see [What stays manual](#what-stays-manual))
 
 ### wsl
 

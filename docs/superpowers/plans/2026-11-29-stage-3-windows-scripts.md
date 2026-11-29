@@ -363,20 +363,22 @@ Spec: every section's "docs change" notes.
 
 **Files:** `AGENTS.md`, `README.md`, `windows/README.md`, `wsl/README.md`, `linux/README.md`, `claude/README.md`, `gitkraken/README.md`.
 
-- [ ] **Step 1:** `README.md`: Windows has `bootstrap.ps1`, `install.ps1` and `update.ps1` too.
-- [ ] **Step 2:** `AGENTS.md`:
+- [x] **Step 1:** `README.md`: Windows has `bootstrap.ps1`, `install.ps1` and `update.ps1` too.
+- [x] **Step 2:** `AGENTS.md`:
   - Key Commands gets `bootstrap.ps1`.
   - Conventions names winget, not choco.
   - "Folders not listed in `dotfiles.json`" no longer lists `windows/`, `wsl/` and `vscode/` as reference configs.
   - Secrets mentions `~/.secrets.ps1`.
-- [ ] **Step 3:** `windows/README.md` becomes an "Automated setup" section:
+  - Also: Scripts names the two Windows PowerShell 5.1 scripts and their ASCII rule; Key Commands also gets `remove-chocolatey.ps1`; "To add a dotfile" names the `windows` target forms; the tests line covers both OSes, the Windows fakes and the mocked wrappers.
+- [x] **Step 3:** `windows/README.md` becomes an "Automated setup" section:
   - Order: install Git, clone, `powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1`.
   - What stays manual: WSL, the `Host <distro>-wsl` entry, `authorized_keys`, the taste settings, clipboard history, the Search exclusion, Workspace Trust, VS Code Settings Sync (turn off *Settings*, *Keyboard Shortcuts* and *Extensions*), `~/.gitconfig.local`, `~/.secrets.ps1`, Windows variables for programs outside a shell, `PROJECTS_DIR` on a machine that differs, Tailscale, NextDNS, the dev proxy and pgAdmin.
   - A "Moving an existing Windows machine over" section: `pwsh ./sync.ps1 -NoPull` without `-InitialApply`, keeping local extras in the merge editor; `install.ps1`; `remove-chocolatey.ps1` as administrator; `update.ps1`.
   - Then the manual reference steps.
-- [ ] **Step 4:** `claude/README.md`'s Windows "Settings" steps become "sync applies `settings.json` and `CLAUDE.md`".
-- [ ] **Step 5:** `linux/README.md`'s automated setup mentions uv and pnpm.
-- [ ] **Step 6:** Check each changed file's CR count is 0 and links resolve.
+- [x] **Step 4:** `claude/README.md`'s Windows "Settings" steps become "sync applies `settings.json` and `CLAUDE.md`".
+- [x] **Step 5:** `linux/README.md`'s automated setup mentions uv and pnpm.
+- Also: `wsl/README.md` (sync applies `.wslconfig`, the repo's own Debian profile replaces the profile-copying steps, `install.ps1` installs WSL UI, `update.ps1` runs `wsl --update`), and `claude/README.md`'s Secrets list gets `~/.secrets.ps1`. `gitkraken/README.md` already named the Nerd Font on Windows, so it didn't change.
+- [x] **Step 6:** Check each changed file's CR count is 0 and links resolve.
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 15: End-to-end checks (the developer's runs)

@@ -14,6 +14,8 @@
 
 ### Windows
 
+`install.ps1` does these steps, except signing in (see [windows/README.md](../windows/README.md#automated-setup)); by hand:
+
 * Install [Git for Windows](https://git-scm.com/downloads/win) first (recommended), as [windows/README.md](../windows/README.md#git-and-the-dotfiles-repo) describes
   * With it, Claude Code can use its Bash tool. Without it, Claude Code falls back to PowerShell.
 * Install Claude Code (PowerShell, not admin)
@@ -45,18 +47,11 @@ Ground rules for keeping them separate:
 
 ### Settings
 
-`sync.ps1` doesn't manage Windows files yet, so set up the config by hand.
+Sync applies `settings.json` and `CLAUDE.md` on Windows as on Linux (see [Dotfiles](#dotfiles)), so there's nothing to copy by hand.
 
-* Clone the dotfiles repo to `%USERPROFILE%\.dotfiles` on Windows as well, so `~/.dotfiles` is the same path on both. It's a separate clone from WSL's: work on Windows from this one, not from the WSL copy through `\\wsl.localhost\<distro>\...`.
-* Don't copy `claude/settings.json` as it is. Some of its settings are specific to one OS or one project:
-  * `hooks`: hooks often run OS-specific commands, so set them up on each OS instead of copying them. For example, the `SessionStart` hook comes from [herdr](https://herdr.dev). Run `herdr integration install claude` and it adds a hook that suits the OS (a bash script in WSL, a PowerShell script on Windows).
-  * `extraKnownMarketplaces` and `enabledPlugins`: some marketplaces and plugins are only there because one project needed them. Add those when you work on that project.
-* Instead, create `%USERPROFILE%\.claude\settings.json` with the [settings](#config) that work on both:
-* Add `permissions.deny` from `claude/settings.json` as well (see [Secrets](#secrets)).
-* Leave out `theme`, `extraKnownMarketplaces`, `enabledPlugins` and `pluginConfigs` for now. Installing the theme and plugins below adds those settings for you.
-* Copy `claude/CLAUDE.md` (the global instructions, see [Global instructions](#global-instructions)) to `%USERPROFILE%\.claude\CLAUDE.md`
-  * It's a copy, so re-copy it after you change `CLAUDE.md` in the repo
-* Skills need no copying: they're all in local plugins, which `CLAUDE_CODE_PLUGIN_DIRS` loads straight from the repo clone. `git pull` picks up changes. The repo's `settings.json` writes the clone's path as `@DOTFILES@`, which sync fills in on Linux; when copying settings by hand, use the clone's path instead (e.g. `~/.dotfiles/claude/local-plugins`).
+* The Windows clone of the dotfiles repo is at `%USERPROFILE%\.dotfiles`, so `~/.dotfiles` is the same path on both. It's a separate clone from WSL's: work on Windows from this one, not from the WSL copy through `\\wsl.localhost\<distro>\...`.
+* Hooks stay out of the repo, as they run OS-specific commands. The `SessionStart` hook comes from [herdr](https://herdr.dev): `herdr integration install claude`, which the setup actions run when the hook is missing, adds one that suits the OS (a bash script in WSL, a PowerShell script on Windows).
+* Skills need no copying: they're all in local plugins, which `CLAUDE_CODE_PLUGIN_DIRS` loads straight from the repo clone, so `git pull` picks up changes. The repo's `settings.json` writes the clone's path as `@DOTFILES@`, which sync fills in on each OS (with forward slashes on Windows, e.g. `C:/Users/<user>/.dotfiles/claude/local-plugins`).
 * Then follow the [Theme](#theme), [Config](#config), [Plugins](#plugins) and [Local plugins](#local-plugins) steps below, the same as on Linux.
 
 ### Dotfiles
@@ -75,7 +70,7 @@ Ground rules for keeping them separate:
 `permissions.deny` in `settings.json` stops Claude Code reading files that hold secrets in any project:
 
 * `.env.local` and `.env.*.local`
-* `.secrets`
+* `.secrets`, and `~/.secrets.ps1` (its Windows PowerShell counterpart)
 * `local.settings.json`
 * keys and certificates (`*.pem`, `*.key`, `*.pfx`, `*.p12`, `~/.ssh/id_*`)
 * the credential files in the home folder (`.netrc`, `.git-credentials`, `.pgpass`, AWS, Docker, GitHub CLI, Claude Code's own)
