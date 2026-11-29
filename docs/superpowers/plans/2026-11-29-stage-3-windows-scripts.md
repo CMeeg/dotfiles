@@ -341,19 +341,20 @@ Spec: Chocolatey removal. Starts from the reviewed mock-up (kept in the session'
 
 **Files:** create `windows/remove-chocolatey.ps1`, `tests/RemoveChocolatey.Tests.ps1`, fake `choco.ps1`.
 
-**Interfaces:** `remove-chocolatey.ps1 [-Apply]`, Windows PowerShell 5.1. Its main block checks for an elevated session itself and stops with a message if it isn't, rather than using `#Requires -RunAsAdministrator`, which would also stop the non-elevated tests from dot-sourcing its functions. A plan table maps each package to `Adopt` (with its winget id), `Replace`, `Remove` or `Forget`, as the spec lists for both laptops (including every `dotnet-*` band, runtime and desktop runtime, and the work laptop's `visualstudio2022buildtools`). `Remove` of `python315` and `jetbrainsmono` each check a guard first: `python` resolves to uv's (`~/.local/bin`), and GitKraken is no longer the reason to keep the font (a `-Force…` switch per guard, since the font check is manual). Chocolatey itself goes only when `choco list` is empty: back up `lib`, `bin`, `PATH` and the variables to `%LOCALAPPDATA%\chocolatey-removal-backup` first.
+**Interfaces:** `remove-chocolatey.ps1 [-Apply]`, Windows PowerShell 5.1. Its main block checks for an elevated session itself and stops with a message if it isn't, rather than using `#Requires -RunAsAdministrator`, which would also stop the non-elevated tests from dot-sourcing its functions. A plan table maps each package to `Adopt` (with its winget id), `Replace`, `Remove` or `Forget`, as the spec lists for both laptops (including every `dotnet-*` band, runtime and desktop runtime, and the work laptop's `visualstudio2022buildtools`). `Remove` of `python315` and `jetbrainsmono` each check a guard first: uv's `~\.local\bin\python.exe` exists (not what `python` resolves to, since Chocolatey's Pythons come first on the machine `PATH` while they're installed), and GitKraken is no longer the reason to keep the font (`-ForcePython315` and `-ForceJetBrainsMono`; the font check is manual, so that package stays unless the switch is given). Packages are uninstalled in three phases (meta packages such as `git` and `dotnet-10.0-sdk` first, then the programs, then dependencies such as `vcredist*`, `KB*` and the `chocolatey-*` extensions), each in `choco list` order, so a package goes before the ones it depends on. The `.NET` families are matched by name: the newest installed `dotnet-10.0-sdk-Nxx` band is adopted as `Microsoft.DotNet.SDK.10`, the older 10 bands and every .NET 8 and 9 SDK and runtime are removed, and the .NET 10 runtimes are forgotten. The machine and user variables are read and written as stored (`Get-StoredVariable`/`Set-StoredVariable`, mocked in tests), so `%VAR%` entries stay unexpanded. Chocolatey itself goes only when `choco list` is empty: back up `lib`, `bin`, `PATH` and the variables to `%LOCALAPPDATA%\chocolatey-removal-backup` first.
 
-- [ ] **Step 1:** Tests (fake `choco` and `winget`, mocked environment wrappers; the script's functions are dot-sourced, with its main block guarded):
+- [x] **Step 1:** Tests (fake `choco` and `winget`, mocked environment wrappers; the script's functions are dot-sourced, with its main block guarded):
   - `It 'previews without -Apply and calls nothing'`.
   - `It 'adopts only when winget sees the program'`.
   - `It 'replaces a portable package by installing with winget before uninstalling'`.
   - `It 'reports a package not in the plan and leaves it'`.
   - `It 'does not remove Chocolatey while packages remain'`.
   - `It 'backs up before deleting the Chocolatey folder'`.
-  - `It 'parses in Windows PowerShell 5.1'`.
+  - `It 'parses in Windows PowerShell 5.1'`, `It 'is ASCII only, …'`.
+  - Also: the font and Python guards, the uninstall phases, the .NET bands, a failed winget install for a portable package, a failed uninstall, and the preview of Chocolatey's own removal.
   - Run: they fail.
-- [ ] **Step 2:** Implement.
-- [ ] **Step 3:** Tests pass. The developer runs `powershell -File windows\remove-chocolatey.ps1` (preview) as administrator on the personal laptop and checks every package is in the plan.
+- [x] **Step 2:** Implement.
+- [x] **Step 3:** Tests pass (done; also smoke-tested in Windows PowerShell 5.1 with the fakes). The developer runs `powershell -File windows\remove-chocolatey.ps1` (preview) as administrator on the personal laptop and checks every package is in the plan. Done 2026-11-29: all 64 packages are in the plan, winget sees every program to adopt, and only the `python315` and `jetbrainsmono` guards hold packages back.
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 14: Docs
