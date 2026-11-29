@@ -14,11 +14,25 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * In Windows PowerShell: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 * Create the folder new terminal tabs start in (`windows-terminal/settings.json` sets it)
   * `New-Item -ItemType Directory $env:USERPROFILE\Projects`
+* Settings for development
+  * File Explorer → Options → View: *Show hidden files, folders and drives* on, *Hide extensions for known file types* off
+  * Settings → System → Clipboard → Clipboard history: On
+  * Settings → Privacy & security → Searching Windows → Add an excluded folder: `%USERPROFILE%\Projects`, so indexing leaves project folders (and their `node_modules`) alone
+* Personal settings (taste, not needed for development)
+  * Settings → Apps → Installed apps: uninstall anything not wanted; Microsoft Store → Downloads: update all apps
+  * File Explorer → Options → General: *Open File Explorer to* This PC; *Privacy* options all off. Quick access: unpin Music and Videos, pin the user folder and `%USERPROFILE%\Projects`
+  * Settings → Personalisation → Colours: Mode Dark, accent colour Automatic, *Show accent colour on Start and taskbar* and *on title bars and window borders* on
+  * Settings → Personalisation → Start: *Show most used apps* on, *Show recently opened items* and *Show recommendations* off; Folders: Settings on
+  * Settings → Personalisation → Taskbar: Search hidden, Widgets off, taskbar alignment Left; *Other system tray icons*: PowerToys Awake on; unpin apps not wanted
+  * Settings → Apps → Advanced app settings → *Archive apps*: Off; Settings → Apps → Startup: Microsoft Edge off
+  * Settings → Gaming → Game Mode: Off
+  * Settings → Accounts → OneDrive (or OneDrive's own settings) → Backup: Pictures
 
 ### git and the dotfiles repo
 
-* Install [Git for Windows](https://git-scm.com/downloads/win) (Claude Code's Bash tool and the status line use its Git Bash)
-  * `winget install --id Git.Git`
+* Install [Git for Windows](https://git-scm.com/downloads/win) (Claude Code's Bash tool and the status line use its Git Bash), without its File Explorer menu entries (*Open Git Bash here*, *Open Git GUI here*) or its Git Bash profile in Windows Terminal
+  * `winget install --id Git.Git --custom '/COMPONENTS="gitlfs,assoc,assoc_sh"'`
+  * `/COMPONENTS=` selects only the components it names ([Inno Setup command line](https://jrsoftware.org/ishelp/topic_setupcmdline.htm)), so this keeps Git LFS and the `.git*`/`.sh` file associations and leaves out the `ext` (File Explorer integration) and `windowsterminal` components ([Git's silent install options](https://gitforwindows.org/silent-or-unattended-installation)) *(unverified: that winget's `--custom` passes it through as intended, and that a later upgrade keeps the selection)*
 * Clone this repo to `%USERPROFILE%\.dotfiles` (Windows has its own clone, separate from WSL's); the steps below copy files from it
   * `git clone https://github.com/<user>/dotfiles.git $env:USERPROFILE\.dotfiles`
 * Copy git config
@@ -29,8 +43,11 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
 
 * Install [VS Code](https://code.visualstudio.com/) (the default is a per-user install; `.gitconfig` uses `code` as git's editor)
   * `winget install --id Microsoft.VisualStudioCode`
-* Copy VS Code settings
+* Copy VS Code settings and keybindings
   * `vscode/settings.json` -> `%APPDATA%\Code\User\settings.json`
+  * `vscode/keybindings.json` -> `%APPDATA%\Code\User\keybindings.json` (`Alt+Shift+F` runs stylelint's autofix in CSS, SCSS and Less files)
+* Manage Workspace Trust: add `%USERPROFILE%\Projects` as a trusted folder
+* Pin VS Code to the taskbar
 * Install the extensions in [`vscode/extensions.txt`](../vscode/extensions.txt) (one id per line; `ms-vscode-remote.remote-wsl` is the one WSL needs)
   * `Get-Content $env:USERPROFILE\.dotfiles\vscode\extensions.txt | ForEach-Object { code --install-extension $_ }` (in a new terminal, so `code` is on `PATH`)
 
@@ -48,6 +65,7 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * Windows Terminal rewrites the file in its own format (4-space indents), so a diff against the repo shows formatting changes even when the settings are the same
 * Make Windows Terminal the default terminal
   * In Windows Terminal: Settings → Startup → Default terminal application: Windows Terminal
+* Pin Windows Terminal to the taskbar
 * Install [Starship](https://starship.rs/)
   * `winget install --id Starship.Starship`
 * Copy Starship config
@@ -92,6 +110,9 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * `winget install --id Microsoft.Azd` - Azure Developer CLI
 * Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) (it uses WSL 2 and adds its own `docker-desktop` distro)
   * `winget install --id Docker.DockerDesktop`
+  * Use WSL 2 when the installer asks, and sign in with GitHub
+  * Settings → General: *Start Docker Desktop when you sign in to your computer* on, *Open Docker Dashboard when Docker Desktop starts* off
+  * Extensions: add Disk Usage and Logs Explorer
 * Install [1Password](https://1password.com/downloads/windows)
   * `winget install --id AgileBits.1Password`
 * Install [NextDNS](https://nextdns.io/) (optional; some dev proxy and Tailscale steps exist only because of a DNS filter: see [DNS filters](../dev-proxy/README.md#optional-dns-filters))
@@ -102,10 +123,25 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * `winget install --id ScooterSoftware.BeyondCompare.5`
 * Install [PowerToys](https://learn.microsoft.com/en-us/windows/powertoys/)
   * `winget install --id Microsoft.PowerToys`
+  * Paste As Plain Text: activation shortcut `Ctrl+Shift+V`
+  * PowerToys Run: off (Command Palette is used instead); if it's turned on, *Generate thumbnails from files* off and the Windows Terminal plugin on
+  * Command Palette: activation shortcut `Alt+Space`, *Backspace goes back* on, *Single-click activation* on
 * Install [pgAdmin](https://www.pgadmin.org/)
   * `winget install --id PostgreSQL.pgAdmin`
+* Install [Azure Storage Explorer](https://azure.microsoft.com/en-us/products/storage/storage-explorer)
+  * `winget install --id Microsoft.Azure.StorageExplorer`
+* Install [mkcert](https://github.com/FiloSottile/mkcert) (locally trusted certificates for tools outside the dev proxy, which has its own local CA)
+  * `winget install --id FiloSottile.mkcert`
+* Install the [NuGet CLI](https://learn.microsoft.com/en-us/nuget/reference/nuget-exe-cli-reference)
+  * `winget install --id Microsoft.NuGet`
+* Install [WinDirStat](https://windirstat.net/)
+  * `winget install --id WinDirStat.WinDirStat`
 * Install [GitKraken](https://www.gitkraken.com/), then follow [gitkraken](../gitkraken/README.md)
   * `winget install --id Axosoft.GitKraken`
+  * Pin GitKraken to the taskbar
+* Install [Google Chrome](https://www.google.com/chrome/)
+  * `winget install --id Google.Chrome`
+  * Sign in, make it the default browser (Settings → Apps → Default apps), and pin it to the taskbar
 
 ### herdr
 
