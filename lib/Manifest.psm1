@@ -79,10 +79,18 @@ function Expand-HomePlaceholder {
 }
 
 # Replaces $Path with $Token only where it's a whole path, followed by /, a quote, whitespace, : or the end of
-# the text: /home/u2 stays as written when the path is /home/u.
+# the text: /home/u2 stays as written when the path is /home/u. On Windows a program may write the path with
+# /, \ or JSON's escaped \\ between its parts, in any case, so each form matches and a \ may follow it.
 function ConvertTo-PathToken {
   param([AllowEmptyString()][string]$Text, [string]$Path, [string]$Token)
-  [regex]::Replace($Text, [regex]::Escape($Path.TrimEnd('/')) + '(?=[/"''\s:]|\z)', $Token.Replace('$', '$$'))
+  $Path = $Path.TrimEnd('/')
+  $replacement = $Token.Replace('$', '$$')
+  if (-not $IsWindows) {
+    return [regex]::Replace($Text, [regex]::Escape($Path) + '(?=[/"''\s:]|\z)', $replacement)
+  }
+  $forms = $Path.Replace('/', '\\'), $Path.Replace('/', '\'), $Path | ForEach-Object { [regex]::Escape($_) }
+  $pattern = '(?:' + ($forms -join '|') + ')(?=[/\\"''\s:]|\z)'
+  [regex]::Replace($Text, $pattern, $replacement, [Text.RegularExpressions.RegexOptions]::IgnoreCase)
 }
 
 function ConvertTo-HomePlaceholder {

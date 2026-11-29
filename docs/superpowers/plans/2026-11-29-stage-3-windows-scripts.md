@@ -127,14 +127,14 @@ Spec: placeholders and paths (forward slashes on apply; three forms on copy-back
 - Produces: `Expand-Placeholders` unchanged in signature (writes `/` paths, which Task 3's `Get-HomeDir`/`Get-RepoDir` already give).
 - `ConvertTo-Placeholders` unchanged in signature, recognising on Windows each of `C:/Users/x`, `C:\Users\x` and `C:\\Users\\x` for both the repo path and home, case-insensitively, followed by `/`, `\`, a quote, whitespace, `:` or the end.
 
-- [ ] **Step 1:** Tests (Windows):
+- [x] **Step 1:** Tests (Windows):
   - `It 'ConvertTo-Placeholders turns each Windows form of home into @HOME@'`: `"C:/Users/x/a"`, `"C:\Users\x\a"`, `"C:\\Users\\x\\a"`, `"c:/users/X/a"` → `"@HOME@/a"`, `"@HOME@\a"`, `"@HOME@\\a"`, `"@HOME@/a"`.
   - `It 'ConvertTo-Placeholders turns the repo path into @DOTFILES@ before home in every form'`.
   - `It 'ConvertTo-Placeholders leaves C:\Users\x2 alone'`.
   - `It 'Expand-Placeholders writes forward slashes in a JSON string'`: `"@DOTFILES@/claude/local-plugins"` with repo `C:/Users/x/.dotfiles` → `"C:/Users/x/.dotfiles/claude/local-plugins"`, and the result parses with `ConvertFrom-Json`.
   - Run: they fail.
-- [ ] **Step 2:** Implement in `ConvertTo-PathToken`: on Windows build the three spellings from the `/` path and match them with `RegexOptions.IgnoreCase`; the lookahead adds `\\`. Linux keeps today's exact-case pattern.
-- [ ] **Step 3:** Both suites pass.
+- [x] **Step 2:** Implement in `ConvertTo-PathToken`: on Windows build the three spellings from the `/` path and match them with `RegexOptions.IgnoreCase`; the lookahead adds `\\`. Linux keeps today's exact-case pattern.
+- [x] **Step 3:** Both suites pass.
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 5: CRLF read as LF

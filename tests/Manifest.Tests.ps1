@@ -123,3 +123,31 @@ Describe 'Home placeholder' {
     ConvertTo-HomePlaceholder (Expand-HomePlaceholder $text '/home/u') '/home/u' | Should -Be $text
   }
 }
+
+Describe 'Placeholders on Windows' -Skip:(-not $IsWindows) {
+  It 'ConvertTo-Placeholders turns <Live> into <Expected>, each Windows form of home' -ForEach @(
+    @{ Live = '"C:/Users/x/a"'; Expected = '"@HOME@/a"' }
+    @{ Live = '"C:\Users\x\a"'; Expected = '"@HOME@\a"' }
+    @{ Live = '"C:\\Users\\x\\a"'; Expected = '"@HOME@\\a"' }
+    @{ Live = '"c:/users/X/a"'; Expected = '"@HOME@/a"' }
+  ) {
+    ConvertTo-Placeholders $Live 'C:/Users/x' 'C:/Users/x/.dotfiles' | Should -BeExactly $Expected
+  }
+
+  It 'ConvertTo-Placeholders turns the repo path into @DOTFILES@ before home in every form' {
+    $live = 'C:/Users/x/.dotfiles/a C:\Users\x\.dotfiles\a "C:\\Users\\x\\.dotfiles\\a" c:/USERS/x/.DOTFILES/a'
+    $expected = '@DOTFILES@/a @DOTFILES@\a "@DOTFILES@\\a" @DOTFILES@/a'
+    ConvertTo-Placeholders $live 'C:/Users/x' 'C:/Users/x/.dotfiles' | Should -BeExactly $expected
+  }
+
+  It 'ConvertTo-Placeholders leaves C:\Users\x2 alone' {
+    $live = 'C:/Users/x2/a C:\Users\x2\a "C:\\Users\\x2\\a"'
+    ConvertTo-Placeholders $live 'C:/Users/x' 'C:/Users/x/.dotfiles' | Should -BeExactly $live
+  }
+
+  It 'Expand-Placeholders writes forward slashes in a JSON string' {
+    $json = Expand-Placeholders '{"dirs":"@DOTFILES@/claude/local-plugins"}' 'C:/Users/x' 'C:/Users/x/.dotfiles'
+    $json | Should -BeExactly '{"dirs":"C:/Users/x/.dotfiles/claude/local-plugins"}'
+    ($json | ConvertFrom-Json).dirs | Should -BeExactly 'C:/Users/x/.dotfiles/claude/local-plugins'
+  }
+}
