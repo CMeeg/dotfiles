@@ -55,6 +55,23 @@ Describe 'Get-ToolBinDirectories' -Skip:(-not $IsLinux) {
   }
 }
 
+Describe 'Get-ToolBinDirectories on Windows' -Skip:(-not $IsWindows) {
+  It "lists ~/.local/bin, the herdr TUI's stable folder and winget's links" {
+    $savedHome = $env:HOME
+    try {
+      $env:HOME = 'C:/Users/x'
+      $localAppData = [Environment]::GetFolderPath('LocalApplicationData').Replace('\', '/')
+      Get-ToolBinDirectories | Should -Be @(
+        'C:/Users/x/.local/bin'
+        "$localAppData/Programs/Herdr/bin"
+        "$localAppData/Microsoft/WinGet/Links"
+      )
+    } finally {
+      $env:HOME = $savedHome
+    }
+  }
+}
+
 Describe 'fnm' -Skip:(-not $IsLinux) {
   BeforeEach {
     $savedPath = $env:PATH

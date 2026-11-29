@@ -238,21 +238,22 @@ Spec: installing and updating on Windows (the list, updates, "Installed?").
 
 Spec: tools on Windows; pnpm and uv on Linux.
 
-**Files:** create `lib/WindowsTools.psm1`, `tests/WindowsTools.Tests.ps1`, fakes for `uv`, `code`, `fnm`, `herdr`, `claude`; modify `lib/Tools.psm1` (`Get-ToolBinDirectories` per OS), `install.ps1`, `update.ps1`, `tests/Tools.Tests.ps1`.
+**Files:** create `lib/WindowsTools.psm1`, `tests/WindowsTools.Tests.ps1`, fakes for `uv`, `code`, `fnm`, `herdr`, `claude` and `dotnet` (each a thin script over `tests/fakes/windows/Invoke-FakeTool.ps1`), and `search` in the winget fake; modify `lib/Tools.psm1` (`Get-ToolBinDirectories` per OS), `lib/Winget.psm1` (its functions no longer print a heading: each caller prints its own), `install.ps1`, `update.ps1`, `tests/Tools.Tests.ps1`, `tests/Install.Tests.ps1` (the Linux `-WhatIf` tests, and Windows' `update.ps1 -WhatIf`).
 
 **Interfaces:** in `WindowsTools.psm1`:
 - `Get-SupportedDotnetMajors -> [int[]]`: from `releases-index.json`, channels whose `support-phase` is `active`; on failure a `!` line and the newest installed SDK major.
 - `Install-DotnetSdks`: winget-installs `Microsoft.DotNet.SDK.<major>` for each (through `Install-WingetPackages`). It runs in both `install.ps1` and `update.ps1`, so a new major is picked up on update; `update.ps1` then upgrades the installed SDKs with `Update-WingetPackages`.
 - `Get-LatestRubyId -> [string]`: the newest `RubyInstallerTeam.Ruby.<major>.<minor>` from `winget search --id RubyInstallerTeam.Ruby --source winget`.
 - `Install-Ruby`/`Update-Ruby`: install it if missing; on update, install a newer line and print `! Ruby <old> is still installed — uninstall it with winget when nothing needs it`.
-- `Install-UvPython`/`Update-UvPython`: `uv python install --default`; update also runs `uv python upgrade`.
+- `Install-UvPython`/`Update-UvPython`: `uv python install --default`; update also runs `uv python upgrade`. They run on both OSes, so they're functions in `install.ps1` and `update.ps1`, not in `WindowsTools.psm1`.
 - `Set-FnmDefaultSystem`: `fnm default system` unless `fnm list` already shows `system default`.
 - `Install-VsCodeExtensions`: installs the ids in `vscode/extensions.txt` that `code --list-extensions` doesn't show.
-- `Install-ClaudeCodeWindows` (its install script) and `Update-ClaudeCode` (`claude update`, as on Linux), `Install-Herdr`/`Update-Herdr` (its installer; `herdr update`, skipped inside a herdr session as on Linux), `Install-HerdrApp` (its script; no update: it updates itself).
+- `Install-ClaudeCodeWindows` (its install script), `Install-HerdrWindows` (its installer, through Windows PowerShell as its docs give it) and `Install-HerdrApp` (its script; no update: it updates itself). The `…Windows` names avoid `install.ps1`'s own Linux `Install-Herdr` and `Install-ClaudeCode`, which would hide a module function of the same name. Updates reuse `update.ps1`'s `Update-ClaudeCode` (`claude update`) and `Update-Herdr` (`herdr update`, skipped inside a herdr session), which work on Windows unchanged.
+- `update.ps1` also runs `wsl --update` on Windows (`Update-Wsl`), as the spec's WSL bullet says; this plan had left it out (agreed with the developer, 2026-11-29).
 
-On Linux (`install.ps1`/`update.ps1`): `Install-Uv` (script with `UV_NO_MODIFY_PATH=1`) and the same uv Python steps; `Install-Pnpm` (script with `PNPM_NO_MODIFY_PATH=1`) / `Update-Pnpm` (`pnpm self-update`). `Get-ToolBinDirectories` on Windows: `~/.local/bin`, `%LOCALAPPDATA%/Programs/Herdr/bin`, `%LOCALAPPDATA%/Microsoft/WinGet/Links`. `Get-ToolBinDirectories` and `Get-HerdrCorePath` use `Get-HomeDir` instead of reading `$env:HOME`.
+On Linux (`install.ps1`/`update.ps1`): `Install-Uv` (script with `UV_NO_MODIFY_PATH=1`) and the same uv Python steps; `Install-Pnpm` (script with `PNPM_NO_MODIFY_PATH=1`) / `Update-Pnpm` (`pnpm self-update`). `Get-ToolBinDirectories` on Windows: `~/.local/bin`, `%LOCALAPPDATA%/Programs/Herdr/bin`, `%LOCALAPPDATA%/Microsoft/WinGet/Links`; on Linux it also gets `~/.local/share/pnpm/bin` (where `bash/.bashrc` puts pnpm on `PATH`), so a pnpm installed earlier in the run is found. `Get-ToolBinDirectories` and `Get-HerdrCorePath` use `Get-HomeDir` instead of reading `$env:HOME`.
 
-- [ ] **Step 1:** Tests (fakes record their arguments):
+- [x] **Step 1:** Tests (fakes record their arguments):
   - `It 'Get-SupportedDotnetMajors returns the active channels'` (fixture JSON with 11.0 active, 10.0 active, 9.0 eol → `11, 10`).
   - `It 'Get-SupportedDotnetMajors falls back to the newest installed SDK when the lookup fails'`.
   - `It 'Get-LatestRubyId picks the newest line'` (fake search output with 3.4 and 4.0 → `RubyInstallerTeam.Ruby.4.0`).
@@ -261,8 +262,8 @@ On Linux (`install.ps1`/`update.ps1`): `Install-Uv` (script with `UV_NO_MODIFY_P
   - `It 'Install-VsCodeExtensions installs only missing extensions'`.
   - Linux: `It 'install.ps1 -WhatIf installs uv and pnpm with their PATH edits turned off'`, `It 'update.ps1 -WhatIf runs uv self update, uv python upgrade and pnpm self-update'`.
   - Run: they fail.
-- [ ] **Step 2:** Implement and add the calls to the Windows and Linux step lists.
-- [ ] **Step 3:** Both suites pass; the `-WhatIf` runs on both OSes list the new steps.
+- [x] **Step 2:** Implement and add the calls to the Windows and Linux step lists.
+- [x] **Step 3:** Both suites pass; the `-WhatIf` runs on both OSes list the new steps.
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 10: Windows setup actions and elevation

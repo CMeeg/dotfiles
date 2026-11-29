@@ -3,8 +3,9 @@ $ErrorActionPreference = 'Stop'
 
 Import-Module "$PSScriptRoot/Common.psm1"
 
-# Installs and upgrades a list of winget packages, each @{ Id; Arguments }. Every call names the winget source
-# and accepts its agreement, so a fresh machine's first call doesn't stop at the Microsoft Store source's prompt.
+# Installs and upgrades a list of winget packages, each @{ Id; Arguments }, under the caller's heading. Every
+# call names the winget source and accepts its agreement, so a fresh machine's first call doesn't stop at the
+# Microsoft Store source's prompt.
 
 $script:NoPackagesFound = 0x8A150014
 $script:NoApplicableUpdate = 0x8A15002B
@@ -42,7 +43,6 @@ function Test-WingetInstalled {
 # on to the next package, so one problem doesn't stop the rest.
 function Install-WingetPackages {
   param([Parameter(Mandatory)][AllowEmptyCollection()][pscustomobject[]]$Packages)
-  Write-Status 'Installing Windows packages with winget...'
   if (-not (Test-WingetAvailable 'installed')) { return }
   foreach ($package in $Packages) {
     if (Test-WingetInstalled $package.Id) {
@@ -62,7 +62,6 @@ function Install-WingetPackages {
 # upgrade programs the dotfiles don't manage.
 function Update-WingetPackages {
   param([Parameter(Mandatory)][AllowEmptyCollection()][pscustomobject[]]$Packages)
-  Write-Status 'Updating Windows packages with winget...'
   if (-not (Test-WingetAvailable 'updated')) { return }
   foreach ($package in $Packages) {
     if (-not (Test-WingetInstalled $package.Id)) {

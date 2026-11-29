@@ -6,6 +6,7 @@ $ErrorActionPreference = 'Stop'
 # - list: 0 for an id in $env:FAKE_WINGET_INSTALLED (comma-separated), else 0x8A150014 (no packages found)
 # - install: 0
 # - upgrade: 0x8A15002B (no applicable update)
+# - search: prints $env:FAKE_WINGET_SEARCH and exits 0
 # $env:FAKE_WINGET_EXIT overrides one call's exit code: '<verb> <id>=<code>;…', e.g. 'install Git.Git=1'.
 
 $verb = $args[0]
@@ -24,5 +25,9 @@ $installed = @(if ($env:FAKE_WINGET_INSTALLED) { $env:FAKE_WINGET_INSTALLED -spl
 switch ($verb) {
   'list' { if ($installed -contains $id) { exit 0 } else { exit 0x8A150014 } }
   'upgrade' { exit 0x8A15002B }
+  'search' {
+    if ($env:FAKE_WINGET_SEARCH) { $env:FAKE_WINGET_SEARCH -split "`n" }
+    exit 0
+  }
   default { exit 0 }
 }

@@ -27,6 +27,7 @@ Import-Module "$PSScriptRoot/lib/Setup.psm1"
 Import-Module "$PSScriptRoot/lib/Winget.psm1"
 Import-Module "$PSScriptRoot/lib/WindowsPackages.psm1"
 Import-Module "$PSScriptRoot/lib/WindowsEnvironment.psm1"
+Import-Module "$PSScriptRoot/lib/WindowsTools.psm1"
 
 Set-DryRun ([bool]$WhatIfPreference)
 # -WhatIf would otherwise reach the cmdlets inside the modules. The modules check the dry-run flag instead.
@@ -144,6 +145,42 @@ function Install-Node {
   Write-Ok "fnm and Node $lts installed"
 }
 
+# On Windows, winget installs uv (Windows' package list).
+function Install-Uv {
+  Write-Status 'Installing uv...'
+  if (Test-Command uv) {
+    Write-Skip 'uv is already installed'
+    return
+  }
+  # UV_NO_MODIFY_PATH: uv goes in ~/.local/bin, which bash/.bashrc (applied by sync) already puts on PATH
+  Invoke-Step 'curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh'
+  Write-Ok 'uv installed'
+}
+
+# The latest Python, with plain python and python3 commands in ~/.local/bin, on both OSes.
+function Install-UvPython {
+  Write-Status 'Installing Python with uv...'
+  # In a dry run uv may be one of the tools still to install, so the step is shown either way.
+  if (-not (Test-DryRun) -and -not (Test-Command uv)) {
+    Write-Skip 'uv is not installed — skipping'
+    return
+  }
+  Invoke-Step 'uv python install --default'
+  Write-Ok 'The latest Python is installed'
+}
+
+# On Windows, winget installs pnpm (Windows' package list).
+function Install-Pnpm {
+  Write-Status 'Installing pnpm...'
+  if (Test-Command pnpm) {
+    Write-Skip 'pnpm is already installed'
+    return
+  }
+  # PNPM_NO_MODIFY_PATH: bash/.bashrc (applied by sync) already sets PNPM_HOME and puts it on PATH
+  Invoke-Step 'curl -fsSL https://get.pnpm.io/install.sh | env PNPM_NO_MODIFY_PATH=1 sh -'
+  Write-Ok 'pnpm installed'
+}
+
 function Install-Chrome {
   Write-Status 'Installing Google Chrome...'
   if (Test-AptInstalled google-chrome-stable) {
@@ -211,6 +248,13 @@ function Sync-Dotfiles {
   }
 }
 
+function Install-WindowsPackages {
+  Write-Status 'Installing Windows packages with winget...'
+  Install-WingetPackages @(Get-WindowsPackages)
+  # winget's installers add to the machine and user PATH, which this process doesn't see until it's re-read.
+  Update-ProcessPath
+}
+
 function Invoke-Retire {
   if ($SkipRetire) {
     Write-Skip 'Skipping retire steps (-SkipRetire)'
@@ -231,6 +275,9 @@ function Invoke-LinuxInstall {
   New-ProjectsDirectory
   Install-GitKraken
   Install-Node
+  Install-Uv
+  Install-UvPython
+  Install-Pnpm
   Install-Chrome
   Install-Aspire
   Install-Opencode
@@ -241,9 +288,15 @@ function Invoke-LinuxInstall {
 
 function Invoke-WindowsInstall {
   Invoke-Retire
-  Install-WingetPackages @(Get-WindowsPackages)
-  # winget's installers add to the machine and user PATH, which this process doesn't see until it's re-read.
-  Update-ProcessPath
+  Install-WindowsPackages
+  Install-DotnetSdks
+  Install-Ruby
+  Install-UvPython
+  Set-FnmDefaultSystem
+  Install-VsCodeExtensions
+  Install-ClaudeCodeWindows
+  Install-HerdrWindows
+  Install-HerdrApp
   Sync-Dotfiles
   Invoke-SetupActions
 }

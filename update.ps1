@@ -28,6 +28,7 @@ Import-Module "$PSScriptRoot/lib/Setup.psm1"
 Import-Module "$PSScriptRoot/lib/Winget.psm1"
 Import-Module "$PSScriptRoot/lib/WindowsPackages.psm1"
 Import-Module "$PSScriptRoot/lib/WindowsEnvironment.psm1"
+Import-Module "$PSScriptRoot/lib/WindowsTools.psm1"
 
 Set-DryRun ([bool]$WhatIfPreference)
 # -WhatIf would otherwise reach the cmdlets inside the modules. The modules check the dry-run flag instead.
@@ -90,6 +91,41 @@ function Update-Node {
   }
   Invoke-Step "fnm install $lts && fnm default $lts"
   Write-Ok "Node $lts (latest LTS) is now the default — older versions are still installed"
+}
+
+# On Windows, winget upgrades uv (Windows' package list); it disables uv self update for installs it made.
+function Update-Uv {
+  Write-Status 'Updating uv...'
+  if (-not (Test-Command uv)) {
+    Write-Skip 'uv is not installed — skipping (run ./install.ps1 to install it)'
+    return
+  }
+  Invoke-Step 'uv self update'
+  Write-Ok 'uv updated'
+}
+
+# Installs a newer Python minor line when there is one, and the latest patch of each installed line. Older lines
+# stay installed.
+function Update-UvPython {
+  Write-Status 'Updating Python with uv...'
+  if (-not (Test-Command uv)) {
+    Write-Skip 'uv is not installed — skipping'
+    return
+  }
+  Invoke-Step 'uv python install --default'
+  Invoke-Step 'uv python upgrade'
+  Write-Ok 'Python is up to date'
+}
+
+# On Windows, winget upgrades pnpm (Windows' package list).
+function Update-Pnpm {
+  Write-Status 'Updating pnpm...'
+  if (-not (Test-Command pnpm)) {
+    Write-Skip 'pnpm is not installed — skipping (run ./install.ps1 to install it)'
+    return
+  }
+  Invoke-Step 'pnpm self-update'
+  Write-Ok 'pnpm updated'
 }
 
 function Update-Starship {
@@ -180,6 +216,18 @@ function Sync-Dotfiles {
   }
 }
 
+# WSL itself is installed by hand (it needs an administrator and a restart); this keeps it current.
+function Update-Wsl {
+  Write-Status 'Updating WSL...'
+  Invoke-Step 'wsl --update'
+  Write-Ok 'WSL updated'
+}
+
+function Update-WindowsPackages {
+  Write-Status 'Updating Windows packages with winget...'
+  Update-WingetPackages @(Get-WindowsPackages)
+}
+
 function Invoke-Retire {
   if ($SkipRetire) {
     Write-Skip 'Skipping retire steps (-SkipRetire)'
@@ -194,6 +242,9 @@ function Invoke-LinuxUpdate {
   Update-System
   Update-GitKraken
   Update-Node
+  Update-Uv
+  Update-UvPython
+  Update-Pnpm
   Update-Starship
   Update-Superfile
   Update-Herdr
@@ -207,7 +258,14 @@ function Invoke-LinuxUpdate {
 
 function Invoke-WindowsUpdate {
   Invoke-Retire
-  Update-WingetPackages @(Get-WindowsPackages)
+  Update-WindowsPackages
+  Update-Wsl
+  Update-DotnetSdks
+  Update-Ruby
+  Update-UvPython
+  Install-VsCodeExtensions
+  Update-ClaudeCode
+  Update-Herdr
   Sync-Dotfiles
   Invoke-SetupActions
 }

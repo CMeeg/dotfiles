@@ -1,6 +1,8 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+Import-Module "$PSScriptRoot/Common.psm1"
+
 # Lookups about installed tools and their latest versions. All are read-only, so they run in dry-run too.
 
 function Test-AptInstalled {
@@ -81,16 +83,23 @@ function Test-Systemd {
 function Get-HerdrCorePath {
   [OutputType([string])]
   param()
-  "$($env:HOME)/.local/bin/herdr-core"
+  "$(Get-HomeDir)/.local/bin/herdr-core"
 }
 
-# The folders under home that installers put tools in, the same ones bash/.bashrc adds to PATH. Scripts put
-# them on their own PATH, because on a fresh machine the shell that started them predates the tools.
+# The folders installers put tools in. Scripts put them on their own PATH, because on a fresh machine the shell
+# that started them predates the tools. On Linux they're the ones bash/.bashrc adds to PATH; on Windows,
+# uv's Python and Claude Code go in ~/.local/bin, herdr keeps a stable folder for its current release, and
+# winget links its portable packages' commands into one folder.
 function Get-ToolBinDirectories {
   [OutputType([string[]])]
   param()
-  $homeDir = $env:HOME
-  "$homeDir/.local/bin", "$homeDir/.local/share/fnm", "$homeDir/.opencode/bin", "$homeDir/.aspire/bin"
+  $homeDir = Get-HomeDir
+  if ($IsWindows) {
+    $localAppData = ConvertTo-SlashPath ([Environment]::GetFolderPath('LocalApplicationData'))
+    return "$homeDir/.local/bin", "$localAppData/Programs/Herdr/bin", "$localAppData/Microsoft/WinGet/Links"
+  }
+  "$homeDir/.local/bin", "$homeDir/.local/share/fnm", "$homeDir/.local/share/pnpm/bin", "$homeDir/.opencode/bin",
+    "$homeDir/.aspire/bin"
 }
 
 Export-ModuleMember -Function Get-ToolBinDirectories, Test-Wsl, Test-Systemd, Get-HerdrCorePath, Test-AptInstalled, Get-GitKrakenVersionFromUrl, Get-GitKrakenLatestVersion,
