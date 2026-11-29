@@ -326,13 +326,13 @@ Spec: retire steps (Windows steps).
 
 Spec: installing and updating on Windows (`bootstrap.ps1`).
 
-**Files:** create `bootstrap.ps1`, `tests/Bootstrap.Tests.ps1`.
+**Files:** create `bootstrap.ps1`, `tests/Bootstrap.Tests.ps1`, `tests/fakes/bootstrap/pwsh.cmd` (a `.cmd`, so Windows PowerShell runs it as a program and its exit code passes through; in its own folder, as other tests put `tests/fakes/windows` first on `PATH` and run the real `pwsh`).
 
 **Interfaces:** `bootstrap.ps1 [-WhatIf] [-SkipRetire]`, Windows PowerShell 5.1-compatible (no `?:`, `??`, `&&` or `` `e ``); installs PowerShell 7 with `winget install --id Microsoft.PowerShell --source winget --installer-type wix --accept-package-agreements --accept-source-agreements` when `pwsh` isn't found (in `PATH` or `$env:ProgramFiles\PowerShell\7\pwsh.exe`), then runs `pwsh -NoProfile -File install.ps1` with its arguments, and exits with its exit code. Under `-WhatIf` it still installs PowerShell, as `bootstrap.sh` does, and says so.
 
-- [ ] **Step 1:** Tests: `It 'parses in Windows PowerShell 5.1'` (`powershell.exe -NoProfile -Command` with `[Parser]::ParseFile`, zero errors); `It 'runs install.ps1 with the arguments when pwsh exists'` (a fake `pwsh` first on `PATH` that records its arguments). Run: they fail.
-- [ ] **Step 2:** Implement.
-- [ ] **Step 3:** Tests pass.
+- [x] **Step 1:** Tests: `It 'parses in Windows PowerShell 5.1'` (`powershell.exe -NoProfile -Command` with `[Parser]::ParseFile`, zero errors); `It 'runs install.ps1 with the arguments when pwsh exists'` (a fake `pwsh` first on `PATH` that records its arguments). Also `It 'is ASCII only, …'`. Run: they fail.
+- [x] **Step 2:** Implement.
+- [x] **Step 3:** Tests pass.
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 13: `windows/remove-chocolatey.ps1`
