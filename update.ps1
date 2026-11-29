@@ -25,6 +25,9 @@ Import-Module "$PSScriptRoot/lib/Common.psm1"
 Import-Module "$PSScriptRoot/lib/Tools.psm1"
 Import-Module "$PSScriptRoot/lib/Retire.psm1"
 Import-Module "$PSScriptRoot/lib/Setup.psm1"
+Import-Module "$PSScriptRoot/lib/Winget.psm1"
+Import-Module "$PSScriptRoot/lib/WindowsPackages.psm1"
+Import-Module "$PSScriptRoot/lib/WindowsEnvironment.psm1"
 
 Set-DryRun ([bool]$WhatIfPreference)
 # -WhatIf would otherwise reach the cmdlets inside the modules. The modules check the dry-run flag instead.
@@ -204,6 +207,7 @@ function Invoke-LinuxUpdate {
 
 function Invoke-WindowsUpdate {
   Invoke-Retire
+  Update-WingetPackages @(Get-WindowsPackages)
   Sync-Dotfiles
   Invoke-SetupActions
 }

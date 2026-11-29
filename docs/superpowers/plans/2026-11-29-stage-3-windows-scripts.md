@@ -208,17 +208,17 @@ Spec: installing and updating on Windows ("`Invoke-Step` picks its shell per OS"
 
 Spec: installing and updating on Windows (the list, updates, "Installed?").
 
-**Files:** create `lib/Winget.psm1`, `lib/WindowsPackages.psm1`, `lib/WindowsEnvironment.psm1`, `tests/Winget.Tests.ps1`, `tests/WindowsEnvironment.Tests.ps1`, `tests/fakes/windows/winget.ps1`; modify `install.ps1`, `update.ps1`.
+**Files:** create `lib/Winget.psm1`, `lib/WindowsPackages.psm1`, `lib/WindowsEnvironment.psm1`, `tests/Winget.Tests.ps1`, `tests/WindowsEnvironment.Tests.ps1`, `tests/fakes/windows/winget.ps1`; modify `install.ps1`, `update.ps1`, `tests/Install.Tests.ps1` (the fake winget, and a check that `-WhatIf` lists packages and installs none).
 
 **Interfaces:**
 - `WindowsPackages.psm1`: `Get-WindowsPackages -> [pscustomobject[]]` of `@{ Id; Arguments = [string[]] }`, in the spec's order. Arguments: `Git.Git` → `'--custom', '/COMPONENTS="gitlfs,assoc,assoc_sh"'`; `Microsoft.PowerShell` → `'--installer-type', 'wix'`. Includes `astral-sh.uv`, `OpenJS.NodeJS.LTS`, `Schniz.fnm`, `pnpm.pnpm`, `jqlang.jq`, `DEVCOM.JetBrainsMonoNerdFont`, `Microsoft.Aspire`, `OctasoftLtd.WSLUI` and the others in the spec's list; not .NET, Ruby or the tools with their own installers (Task 9).
-- `Winget.psm1` (every call through `Invoke-NativeCommand`, with `--source winget --accept-source-agreements`):
+- `Winget.psm1` (installs and upgrades through `Invoke-NativeCommand`; the read-only `winget list` runs directly, so a `-WhatIf` preview still shows what's installed; every call with `--source winget --accept-source-agreements`):
   - `Test-WingetInstalled([string]$Id) -> [bool]` (`winget list --id $Id --exact …`; exit 0 → true, `0x8A150014` → false, anything else throws).
   - `Install-WingetPackages([pscustomobject[]]$Packages)`: one `•` heading, a `-` line per installed package, and for each missing one `winget install --id <id> --exact --source winget --accept-package-agreements --accept-source-agreements --silent` plus its arguments; a non-zero exit is a `!` line with the id and the loop carries on.
   - `Update-WingetPackages([pscustomobject[]]$Packages)`: `winget upgrade --id <id> --exact …` per installed package; 0 → `✓`, "No applicable update found" (`0x8A15002B`) → `-`, anything else → `!` with the id.
-- `WindowsEnvironment.psm1` (the wrappers that Tasks 10 and 11 also use, mocked in tests): `Get-RegistryValue([string]$Path, [string]$Name)`, `Set-RegistryValue([string]$Path, [string]$Name, [int]$Value)`, `Get-PersistedEnvironmentVariable([string]$Name, [ValidateSet('User','Machine')][string]$Scope)`, `Set-UserEnvironmentVariable([string]$Name, [AllowNull()][string]$Value)` (`$null` removes it, passed on as `[NullString]::Value`), and `Update-ProcessPath`, which re-reads the machine and user `Path` and keeps entries the process added.
+- `WindowsEnvironment.psm1` (the wrappers that Tasks 10 and 11 also use, mocked in tests): `Get-RegistryValue([string]$Path, [string]$Name)`, `Set-RegistryValue([string]$Path, [string]$Name, [int]$Value)`, `Get-PersistedEnvironmentVariable([string]$Name, [ValidateSet('User','Machine')][string]$Scope)`, `Set-UserEnvironmentVariable([string]$Name, [AllowNull()][string]$Value)` (`$null` or empty removes it, passed on as `[NullString]::Value`; the `Set-` wrappers print a `~` line and change nothing in dry-run), and `Update-ProcessPath`, which re-reads the machine and user `Path` and keeps entries the process added.
 
-- [ ] **Step 1:** Tests, with the fake `winget.ps1` first on `PATH` recording its arguments and exiting with codes set per test:
+- [x] **Step 1:** Tests, with the fake `winget.ps1` first on `PATH` recording its arguments and exiting with codes set per test:
   - `It 'installs only the packages winget doesn't list'`.
   - `It 'passes a package's extra arguments to winget install'` (Git's `--custom` value, exact).
   - `It 'a failed or cancelled install warns with the id and carries on'` (Review Focus 4).
@@ -230,8 +230,8 @@ Spec: installing and updating on Windows (the list, updates, "Installed?").
   - `It 'Set-UserEnvironmentVariable removes a variable when given $null'` (`WindowsEnvironment.Tests.ps1`, against a test-only variable name in the process scope, not the user environment).
   - Run: they fail.
   - Read-only check for the developer to approve: `Test-WingetInstalled` against the real winget for `jqlang.jq` (true) and `DenoLand.Deno` (false), confirming `--source winget` keeps the exit codes.
-- [ ] **Step 2:** Implement; call `Install-WingetPackages (Get-WindowsPackages)` then `Update-ProcessPath` from `Invoke-WindowsInstall`, and `Update-WingetPackages` from `Invoke-WindowsUpdate`.
-- [ ] **Step 3:** The Windows suite passes; `pwsh ./install.ps1 -WhatIf` on Windows lists the packages as installed or to install (read-only `winget list` calls; the developer approves the run).
+- [x] **Step 2:** Implement; call `Install-WingetPackages (Get-WindowsPackages)` then `Update-ProcessPath` from `Invoke-WindowsInstall`, and `Update-WingetPackages` from `Invoke-WindowsUpdate`.
+- [x] **Step 3:** The Windows suite passes; `pwsh ./install.ps1 -WhatIf` on Windows lists the packages as installed or to install (read-only `winget list` calls; the developer approves the run).
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 9: Tools with their own installers and lookups
@@ -383,9 +383,10 @@ Spec: testing (end-to-end). Each run is the developer's; the agent prepares the 
 - [ ] **Step 1: Windows Sandbox.** The developer turns on Windows Sandbox (optional feature, admin). The agent prepares a `.wsb` file in the scratch folder that maps the Windows clone read-only and a logon script that copies it to the sandbox user's home. Inside: install winget if missing, `bootstrap.ps1`, `install.ps1` (approve each UAC prompt), a second `install.ps1` that prints only `-` lines, `update.ps1`. Record what failed.
 - [ ] **Step 2: Personal laptop migration.**
   - `-WhatIf` runs of `sync.ps1`, `install.ps1`, `update.ps1` and `remove-chocolatey.ps1` first.
+  - Before `install.ps1`, a one-off cleanup, prepared as a scratch script for the developer: uninstall Chrome (installed outside winget) and WSL UI 0.19.0 (its own installer), which winget can't match to `Google.Chrome` and `OctasoftLtd.WSLUI` (spec: "Programs winget can't match"); afterwards check Chrome's profile and WSL UI's settings are still there.
   - Then the order from Task 14: plain sync first, then `install.ps1`, `remove-chocolatey.ps1 -Apply` and `update.ps1`.
   - Check the spec Basis's unverified rows: Terminal reload without reformatting (change `opacity` in the repo, sync with Terminal open); `JetBrainsMono Nerd Font` in Terminal and VS Code; `python` for Claude Code; `node --version` in a new shell is the system Node; `wsl --update` without admin; Git's components after an upgrade; one adopted program upgrading; `.wslconfig` working (after `wsl --shutdown`).
-- [ ] **Step 3: Work laptop migration.** First the one-off cleanup of that machine's leftovers (the spec's "not retire steps", including uninstalling `Python.Python.3.13`, the Python Launcher, `OpenJS.NodeJS.22` and the Store's WSL UI), prepared as a scratch script for the developer, then the same order as Step 2. Also check the WSL-generated Debian profile, and add its `"hidden": true` entry to the repo if it shows up.
+- [ ] **Step 3: Work laptop migration.** First the one-off cleanup of that machine's leftovers (the spec's "not retire steps", including uninstalling `Python.Python.3.13`, the Python Launcher, `OpenJS.NodeJS.22` and the Store's WSL UI), prepared as a scratch script for the developer, then the same order as Step 2. Also check the WSL-generated Debian profile, and add its `"hidden": true` entry to the repo if it shows up. Before its `install.ps1`, check `winget list --id Google.Chrome --exact --source winget` finds that laptop's Chrome; if it doesn't, uninstall Chrome in the cleanup too, as on the personal laptop.
 - [ ] **Step 4:** Update the spec's Basis rows from Unverified to Verified (or record what changed), and correct any spec or doc text the runs proved wrong.
 
 ### Task 16: Final review
