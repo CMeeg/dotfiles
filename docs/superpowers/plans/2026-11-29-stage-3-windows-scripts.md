@@ -159,25 +159,25 @@ Spec: sync on Windows ("Line endings").
 
 Spec: manifest and targets, per-machine values and secrets, the Terminal format and Debian profile.
 
-**Files:** modify `dotfiles.json`, `lib/Manifest.psm1` (`@DOCUMENTS@` in targets), `git/.gitconfig`, `windows-terminal/settings.json`, `powershell/Microsoft.PowerShell_profile.ps1`, `claude/settings.json`, `.editorconfig`, `tests/Manifest.Tests.ps1`, `tests/Sync.Tests.ps1`.
+**Files:** modify `dotfiles.json`, `lib/Common.psm1` (`@DOCUMENTS@` in `Resolve-TargetPath`, which lives there), `lib/Sync.psm1` (the shared-source guard), `git/.gitconfig`, `windows-terminal/settings.json`, `powershell/Microsoft.PowerShell_profile.ps1`, `claude/settings.json`, `.editorconfig`, `tests/Common.Tests.ps1`, `tests/Manifest.Tests.ps1`, `tests/Sync.Tests.ps1`.
 
 **Interfaces:** Produces `Resolve-TargetPath` expanding a leading `@DOCUMENTS@` to `ConvertTo-SlashPath ([Environment]::GetFolderPath('MyDocuments'))` (Windows only; on Linux an entry whose target uses it has no `linux` key anyway).
 
-- [ ] **Step 1:** Tests:
+- [x] **Step 1:** Tests:
   - `It 'Resolve-TargetPath expands @DOCUMENTS@ to the Documents known folder'` (Windows).
   - `It 'two entries with one source are applied and tracked separately'` (both OSes, fixture with one source and two targets; editing one live copy reports one local change).
   - `It 'sync creates a Windows target whose parent folder is missing'` (Review Focus 3; the fixture target uses `%FIXTURE_APPDATA%/…`, with that variable set in-process to a folder under the fixture's home, since `%APPDATA%` and `GetFolderPath` don't follow `HOME`; fixture targets otherwise stay under `~`).
   - `It 'copies back only the first of two targets that share a source, and reports the second'` (spec: "already copied back from <first target> this run").
-  - `It 'real manifest has a windows key for every entry the spec lists'`: `git/.gitconfig`, `starship/starship.toml`, `herdr/config.toml` (`%APPDATA%/herdr/config.toml`), `claude/settings.json`, `claude/CLAUDE.md`, the profile twice (`@DOCUMENTS@/PowerShell/…`, `@DOCUMENTS@/WindowsPowerShell/…`), `windows-terminal/settings.json` (`%LOCALAPPDATA%/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json`), `vscode/settings.json`, `vscode/keybindings.json` (`%APPDATA%/Code/User/…`), `wsl/.wslconfig` (`~/.wslconfig`), the three Herdr app files and the `herdr-app/mods/tab-autoname` directory entry (`~/.config/herdr-app/…`), and none for `bash/*`, `superfile/*`, `opencode/*`.
+  - `It 'real manifest has a windows key for every entry the spec lists'`: `git/.gitconfig`, `starship/starship.toml`, `herdr/config.toml` (`%APPDATA%/herdr/config.toml`), `claude/settings.json`, `claude/CLAUDE.md`, the profile twice (`@DOCUMENTS@/PowerShell/…`, `@DOCUMENTS@/WindowsPowerShell/…`), `windows-terminal/settings.json` (`%LOCALAPPDATA%/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json`), `vscode/settings.json`, `vscode/keybindings.json` (`%APPDATA%/Code/User/…`), `wsl/.wslconfig` (`~/.wslconfig`), the three Herdr app files and the `herdr-app/mods/tab-autoname` directory entry (`~/.config/herdr-app/…`; it excludes `gpui-kit.d.ts` and `jsconfig.json`, which the app's runtime, gpui-shell, writes next to every mod that imports `gpui-kit`), and none for `bash/*`, `superfile/*`, `opencode/*`.
   - Run: they fail.
-- [ ] **Step 2:** Implement `@DOCUMENTS@` and the shared-source copy-back guard in `Invoke-Sync`; add the `windows` keys.
-- [ ] **Step 3:** Content, each as the spec states it:
+- [x] **Step 2:** Implement `@DOCUMENTS@` and the shared-source copy-back guard in `Invoke-Sync`; add the `windows` keys.
+- [x] **Step 3:** Content, each as the spec states it:
   - `git/.gitconfig` ends with `[include]` / `path = ~/.gitconfig.local` (tab-indented, as the file is).
   - `windows-terminal/settings.json` re-indented to 4 spaces (keys untouched), `profiles.defaults.startingDirectory` `"%PROJECTS_DIR%"`, root `"disabledProfileSources": ["Windows.Terminal.Wsl"]`, the Debian profile replaced by one with a new fixed GUID, `"name": "Debian"`, `"commandline": "wsl.exe -d Debian --cd ~/projects"`, without `source`.
   - `.editorconfig` gets a `[windows-terminal/settings.json]` section with `indent_size = 4`.
-  - The profile dot-sources `~/.secrets.ps1` when it exists and loses its Chocolatey block.
+  - The profile dot-sources `~/.secrets.ps1` when it exists and loses its Chocolatey block. It stays ASCII-only, as Windows PowerShell 5.1 now loads it too.
   - `claude/settings.json` `permissions.deny` gets `"Read(~/.secrets.ps1)"` after `"Read(~/.secrets)"`.
-- [ ] **Step 4:** Both suites pass; `pwsh ./sync.ps1 -NoPull -WhatIf` on Windows lists the Windows targets and changes nothing (the developer runs it, or approves it as a read-only check).
+- [x] **Step 4:** Both suites pass; `pwsh ./sync.ps1 -NoPull -WhatIf` on Windows lists the Windows targets and changes nothing (the developer runs it, or approves it as a read-only check).
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 7: Per-OS scripts and runner

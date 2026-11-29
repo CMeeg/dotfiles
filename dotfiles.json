@@ -4,13 +4,23 @@
     { "source": "bash/.bash_logout", "linux": "~/.bash_logout" },
     { "source": "bash/.bashrc", "linux": "~/.bashrc" },
     { "source": "bash/.profile", "linux": "~/.profile" },
-    { "source": "git/.gitconfig", "linux": "~/.gitconfig" },
-    { "source": "starship/starship.toml", "linux": "~/.config/starship.toml" },
+    { "source": "git/.gitconfig", "linux": "~/.gitconfig", "windows": "~/.gitconfig" },
+    { "source": "starship/starship.toml", "linux": "~/.config/starship.toml", "windows": "~/.config/starship.toml" },
     { "source": "superfile/config.toml", "linux": "~/.config/superfile/config.toml" },
-    { "source": "herdr/config.toml", "linux": "~/.config/herdr/config.toml" },
+    { "source": "herdr/config.toml", "linux": "~/.config/herdr/config.toml", "windows": "%APPDATA%/herdr/config.toml" },
     { "source": "opencode/opencode.jsonc", "linux": "~/.config/opencode/opencode.jsonc" },
     { "source": "opencode/cli.json", "linux": "~/.config/opencode/cli.json" },
-    { "source": "claude/settings.json", "linux": "~/.claude/settings.json" },
-    { "source": "claude/CLAUDE.md", "linux": "~/.claude/CLAUDE.md" }
+    { "source": "claude/settings.json", "linux": "~/.claude/settings.json", "windows": "~/.claude/settings.json" },
+    { "source": "claude/CLAUDE.md", "linux": "~/.claude/CLAUDE.md", "windows": "~/.claude/CLAUDE.md" },
+    { "source": "powershell/Microsoft.PowerShell_profile.ps1", "windows": "@DOCUMENTS@/PowerShell/Microsoft.PowerShell_profile.ps1" },
+    { "source": "powershell/Microsoft.PowerShell_profile.ps1", "windows": "@DOCUMENTS@/WindowsPowerShell/Microsoft.PowerShell_profile.ps1" },
+    { "source": "windows-terminal/settings.json", "windows": "%LOCALAPPDATA%/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json" },
+    { "source": "vscode/settings.json", "windows": "%APPDATA%/Code/User/settings.json" },
+    { "source": "vscode/keybindings.json", "windows": "%APPDATA%/Code/User/keybindings.json" },
+    { "source": "wsl/.wslconfig", "windows": "~/.wslconfig" },
+    { "source": "herdr-app/settings.json", "windows": "~/.config/herdr-app/settings.json" },
+    { "source": "herdr-app/themes/dracula.json", "windows": "~/.config/herdr-app/themes/dracula.json" },
+    { "source": "herdr-app/layouts/my-main.json", "windows": "~/.config/herdr-app/layouts/my-main.json" },
+    { "source": "herdr-app/mods/tab-autoname", "windows": "~/.config/herdr-app/mods/tab-autoname", "exclude": ["gpui-kit.d.ts", "jsconfig.json"] }
   ]
 }

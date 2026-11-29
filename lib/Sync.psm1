@@ -510,6 +510,9 @@ function Invoke-Sync {
   if ($localFiles.Count) {
     Write-Status 'Local changes (this machine vs the repo)...'
     $canPrompt = -not $CopyBack -and (Test-CanPrompt -NoPrompt:$NoPrompt)
+    # Source -> the target copied back into it this run. Two targets can share a source (one entry each), and a
+    # second copy-back would overwrite the first.
+    $copiedBackFrom = @{}
     foreach ($localFile in $localFiles) {
       $target = $localFile.Target
       $hash = Get-TextHash $localFile.Live
@@ -521,11 +524,16 @@ function Invoke-Sync {
       }
       Write-Warn "$(if ($null -eq $localFile.Repo) { 'New local file' } else { 'Local change' }): $target"
       Show-LocalChange $localFile
+      if ($copiedBackFrom.ContainsKey($localFile.Source)) {
+        Write-Warn "Not copied back: $target — $($localFile.Source) was already copied back from $($copiedBackFrom[$localFile.Source]) this run"
+        continue
+      }
       $choice = if ($CopyBack) { 'copy' } elseif ($canPrompt) { Read-CopyBackChoice $localFile } else { 'skip' }
       switch ($choice) {
         'copy' {
           Invoke-CopyBack $localFile
           $result.CopiedBack.Add($target)
+          $copiedBackFrom[$localFile.Source] = $target
         }
         'ignore' {
           Write-IgnoredHash $target $hash

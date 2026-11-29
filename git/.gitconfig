@@ -88,3 +88,7 @@
 	graph = log --graph --date=relative --pretty=tformat:'%Cred%h%Creset -%C(auto)%d%Creset %s %Cgreen(%an %ad)%Creset' -20
 	# Show summary of commit history
 	history = log -10 --format=format:'%Cgreen%h %Creset%s (%aN, %ar)'
+# Per-machine overrides (e.g. a work email), in a file only the machines that need one have.
+# It comes last so its values win, and git ignores it when it is missing.
+[include]
+	path = ~/.gitconfig.local

@@ -79,6 +79,29 @@ Describe 'Get-ManagedFiles' {
     @(Get-ManagedFiles $repo).Count | Should -Be 0
   }
 
+  It 'real manifest has a windows key for every entry the spec lists' {
+    $manifest = Get-Content -Raw "$PSScriptRoot/../dotfiles.json" | ConvertFrom-Json
+    $windows = @($manifest.entries | Where-Object { $_.PSObject.Properties['windows'] } |
+        ForEach-Object { "$($_.source) -> $($_.windows)" })
+    $windows | Should -Be @(
+      'git/.gitconfig -> ~/.gitconfig'
+      'starship/starship.toml -> ~/.config/starship.toml'
+      'herdr/config.toml -> %APPDATA%/herdr/config.toml'
+      'claude/settings.json -> ~/.claude/settings.json'
+      'claude/CLAUDE.md -> ~/.claude/CLAUDE.md'
+      'powershell/Microsoft.PowerShell_profile.ps1 -> @DOCUMENTS@/PowerShell/Microsoft.PowerShell_profile.ps1'
+      'powershell/Microsoft.PowerShell_profile.ps1 -> @DOCUMENTS@/WindowsPowerShell/Microsoft.PowerShell_profile.ps1'
+      'windows-terminal/settings.json -> %LOCALAPPDATA%/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json'
+      'vscode/settings.json -> %APPDATA%/Code/User/settings.json'
+      'vscode/keybindings.json -> %APPDATA%/Code/User/keybindings.json'
+      'wsl/.wslconfig -> ~/.wslconfig'
+      'herdr-app/settings.json -> ~/.config/herdr-app/settings.json'
+      'herdr-app/themes/dracula.json -> ~/.config/herdr-app/themes/dracula.json'
+      'herdr-app/layouts/my-main.json -> ~/.config/herdr-app/layouts/my-main.json'
+      'herdr-app/mods/tab-autoname -> ~/.config/herdr-app/mods/tab-autoname'
+    )
+  }
+
   It 'real manifest lists every dotfile in the tool folders' -Skip:(-not $IsLinux) {
     $repo = Resolve-Path "$PSScriptRoot/.."
     $toolFiles = git -C $repo ls-files --cached --others --exclude-standard bash git starship superfile herdr opencode |

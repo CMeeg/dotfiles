@@ -69,6 +69,11 @@ Describe 'Common' {
     Resolve-TargetPath '%APPDATA%/herdr/config.toml' | Should -Be "$($env:APPDATA.Replace('\', '/'))/herdr/config.toml"
   }
 
+  It 'Resolve-TargetPath expands @DOCUMENTS@ to the Documents known folder' -Skip:(-not $IsWindows) {
+    $documents = [Environment]::GetFolderPath('MyDocuments').Replace('\', '/')
+    Resolve-TargetPath '@DOCUMENTS@/PowerShell/profile.ps1' | Should -Be "$documents/PowerShell/profile.ps1"
+  }
+
   It 'Resolve-PhysicalPath keeps a drive-letter path' -Skip:(-not $IsWindows) {
     $windows = $env:SystemRoot.Replace('\', '/')
     Resolve-PhysicalPath $windows | Should -Be $windows

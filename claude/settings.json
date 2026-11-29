@@ -9,6 +9,7 @@
       "Read(**/.env.*.local)",
       "Read(**/.secrets)",
       "Read(~/.secrets)",
+      "Read(~/.secrets.ps1)",
       "Read(**/local.settings.json)",
       "Read(**/*.pem)",
       "Read(**/*.key)",

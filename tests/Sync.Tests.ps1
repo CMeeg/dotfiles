@@ -27,6 +27,14 @@ BeforeAll {
     Write-FixtureFile $path ($manifest | ConvertTo-Json -Depth 5)
   }
 
+  function Add-ManifestEntry {
+    param([string]$Source, [string]$Target)
+    $path = "$env:DOTFILES_REPO/dotfiles.json"
+    $manifest = Get-Content -Raw $path | ConvertFrom-Json
+    $manifest.entries = @($manifest.entries) + [pscustomobject]@{ source = $Source; linux = $Target; windows = $Target }
+    Write-FixtureFile $path ($manifest | ConvertTo-Json -Depth 5)
+  }
+
   function Get-TreeHashes {
     param([string[]]$Roots)
     foreach ($root in $Roots) {
@@ -661,5 +669,56 @@ Describe 'line endings' {
     $result.ExitCode | Should -Be 0 -Because $result.Output
     $result.Output | Should -Match 'Merged .*/\.plainrc'
     Read-FixtureFile "$h/.plainrc" | Should -BeExactly "1 local`n2`n3`n4`n5 upstream`n"
+  }
+}
+
+Describe 'shared sources and Windows targets' {
+  BeforeEach {
+    $f = New-SyncFixture
+    $h = $f.Home
+    $r = $f.Repo
+    $applied = "$($f.State)/applied"
+  }
+
+  AfterEach {
+    $env:FIXTURE_APPDATA = $null
+    Remove-SyncFixture
+  }
+
+  It 'two entries with one source are applied and tracked separately' {
+    Add-ManifestEntry 'plainrc' '~/.plainrc-copy'
+    (Invoke-TestSync).ExitCode | Should -Be 0
+    Read-FixtureFile "$h/.plainrc-copy" | Should -BeExactly "plain`n"
+    Read-FixtureFile "$applied/.plainrc" | Should -BeExactly "plain`n"
+    Read-FixtureFile "$applied/.plainrc-copy" | Should -BeExactly "plain`n"
+    Write-FixtureFile "$h/.plainrc-copy" "plain`ncopy edit`n"
+    $result = Invoke-TestSync
+    $result.ExitCode | Should -Be 0 -Because $result.Output
+    @([regex]::Matches($result.Output, 'Local change: ')).Count | Should -Be 1
+    $result.Output | Should -Match 'Local change: .*/\.plainrc-copy'
+    Read-FixtureFile "$h/.plainrc" | Should -BeExactly "plain`n"
+  }
+
+  It 'copies back only the first of two targets that share a source, and reports the second' {
+    Add-ManifestEntry 'plainrc' '~/.plainrc-copy'
+    Invoke-TestSync | Out-Null
+    Write-FixtureFile "$h/.plainrc" "plain`nfirst`n"
+    Write-FixtureFile "$h/.plainrc-copy" "plain`nsecond`n"
+    $result = Invoke-SyncScript '-NoPull', '-CopyBack'
+    $result.ExitCode | Should -Be 0 -Because $result.Output
+    Read-FixtureFile "$r/plainrc" | Should -BeExactly "plain`nfirst`n"
+    $result.Output | Should -Match 'Not copied back: .*/\.plainrc-copy .*already copied back from .*/\.plainrc this run'
+    $result.Output | Should -Match ' 1 copied back'
+    Read-FixtureFile "$h/.plainrc-copy" | Should -BeExactly "plain`nsecond`n"
+  }
+
+  It 'sync creates a Windows target whose parent folder is missing' -Skip:(-not $IsWindows) {
+    # %APPDATA% doesn't follow HOME, so the fixture's own variable stands in for it.
+    $env:FIXTURE_APPDATA = "$h/AppData/Roaming"
+    Add-ManifestEntry 'otherrc' '%FIXTURE_APPDATA%/tool/config'
+    $result = Invoke-TestSync
+    $result.ExitCode | Should -Be 0 -Because $result.Output
+    Read-FixtureFile "$h/AppData/Roaming/tool/config" | Should -BeExactly "other`n"
+    Read-FixtureFile "$applied/AppData/Roaming/tool/config" | Should -BeExactly "other`n"
   }
 }

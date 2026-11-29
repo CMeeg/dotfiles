@@ -61,6 +61,9 @@ function Resolve-TargetPath {
   param([Parameter(Mandatory)][string]$Path)
   if ($Path -eq '~' -or $Path.StartsWith('~/')) {
     $Path = (Get-HomeDir) + $Path.Substring(1)
+  } elseif ($Path.StartsWith('@DOCUMENTS@')) {
+    # The Documents known folder, which follows OneDrive's redirection (PowerShell's profiles live under it).
+    $Path = [Environment]::GetFolderPath('MyDocuments') + $Path.Substring('@DOCUMENTS@'.Length)
   }
   ConvertTo-SlashPath ([Environment]::ExpandEnvironmentVariables($Path))
 }
