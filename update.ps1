@@ -9,7 +9,7 @@ Runs the retire steps, updates the tools, pulls and syncs the dotfiles with sync
 actions.
 
 .PARAMETER SkipRetire
-Skips the retire steps, including the move off stow.
+Skips the retire steps.
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param([switch]$SkipRetire)
@@ -168,12 +168,6 @@ function Update-ClaudeCode {
 
 # Pulls and applies the dotfiles. Runs in this terminal, not redirected, so sync can prompt.
 function Sync-Dotfiles {
-  # A dry run of retire leaves the stow links in place, and sync refuses to write through them.
-  if ((Test-DryRun) -and (Test-StowLinksPresent)) {
-    Write-Status 'Syncing dotfiles...'
-    Write-Skip "Can't preview sync while stow links remain — run ./retire.ps1, then ./sync.ps1 -WhatIf"
-    return
-  }
   $arguments = @()
   if (Test-DryRun) { $arguments += '-WhatIf' }
   & pwsh -NoProfile -File "$PSScriptRoot/sync.ps1" @arguments
@@ -195,9 +189,6 @@ try {
 
   if ($SkipRetire) {
     Write-Skip 'Skipping retire steps (-SkipRetire)'
-    if (Test-StowLinksPresent) {
-      Write-Warn 'Stow links into the repo are still present — sync will stop until ./retire.ps1 has run'
-    }
   } else {
     Invoke-RetireSteps
   }

@@ -12,7 +12,7 @@ function Get-HomeDir {
 }
 
 # The repo's physical path (links resolved), so it reads the same however the clone was reached; @DOTFILES@
-# and the stow-link checks depend on that.
+# depends on that.
 function Get-RepoDir {
   [OutputType([string])]
   param()
@@ -137,17 +137,6 @@ function Resolve-PhysicalPath {
   if ($current) { $current } else { '/' }
 }
 
-# True if $Path is a symlink that points inside $Directory. Both are compared with links resolved, so a link to
-# a linked clone's real path still counts.
-function Test-LinkInto {
-  [OutputType([bool])]
-  param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Directory)
-  $destination = Resolve-LinkTarget $Path
-  if (-not $destination) { return $false }
-  $prefix = (Resolve-PhysicalPath $Directory).TrimEnd('/') + '/'
-  (Resolve-PhysicalPath $destination).StartsWith($prefix, [StringComparison]::Ordinal)
-}
-
 # Quotes a value for a bash command line run by Invoke-Step.
 function ConvertTo-ShellArgument {
   [OutputType([string])]
@@ -192,4 +181,4 @@ function Test-Command {
 
 Export-ModuleMember -Function Get-HomeDir, Get-RepoDir, Get-StateDir, Resolve-TargetPath, Set-DryRun, Test-DryRun,
   Write-Status, Write-Ok, Write-Skip, Write-Warn, Write-Dry, Invoke-Step, Write-StopReason, Read-TextFile, Write-TextFile, Resolve-LinkTarget, Resolve-PhysicalPath,
-  Test-LinkInto, ConvertTo-ShellArgument, Start-SudoKeepAlive, Assert-Linux, Add-PathEntry, Test-Command
+  ConvertTo-ShellArgument, Start-SudoKeepAlive, Assert-Linux, Add-PathEntry, Test-Command

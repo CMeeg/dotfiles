@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Removes tools and files this repo no longer installs or manages, including the move off stow. Safe to run
+# Removes tools and files this repo no longer installs or manages. Safe to run
 # again: each step skips when there's nothing to remove.
 [CmdletBinding(SupportsShouldProcess)]
 param()

@@ -8,7 +8,7 @@ Automates the Debian setup described in linux/README.md. Idempotent — safe to 
 Runs the retire steps, installs the tools, applies the dotfiles with sync.ps1 and runs the setup actions.
 
 .PARAMETER SkipRetire
-Skips the retire steps, including the move off stow.
+Skips the retire steps.
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param([switch]$SkipRetire)
@@ -198,12 +198,6 @@ function Install-ClaudeCode {
 # Runs in this terminal, not redirected, so sync can prompt. With no state yet, the first apply backs up
 # files that differ from the repo (e.g. Debian's default ~/.bashrc) and replaces them.
 function Sync-Dotfiles {
-  # A dry run of retire leaves the stow links in place, and sync refuses to write through them.
-  if ((Test-DryRun) -and (Test-StowLinksPresent)) {
-    Write-Status 'Syncing dotfiles...'
-    Write-Skip "Can't preview sync while stow links remain — run ./retire.ps1, then ./sync.ps1 -WhatIf"
-    return
-  }
   $arguments = @('-NoPull')
   if (-not [IO.Directory]::Exists((Get-StateDir))) { $arguments += '-InitialApply' }
   if (Test-DryRun) { $arguments += '-WhatIf' }
@@ -226,9 +220,6 @@ try {
 
   if ($SkipRetire) {
     Write-Skip 'Skipping retire steps (-SkipRetire)'
-    if (Test-StowLinksPresent) {
-      Write-Warn 'Stow links into the repo are still present — sync will stop until ./retire.ps1 has run'
-    }
   } else {
     Invoke-RetireSteps
   }

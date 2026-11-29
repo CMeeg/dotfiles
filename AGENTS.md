@@ -30,7 +30,7 @@ It's a personal dotfiles repo: write its docs for its owner, even the parts othe
 | `pwsh ./install.ps1 [-WhatIf] [-SkipRetire]` | Run the retire steps, install the tools, apply the dotfiles and run the setup actions |
 | `pwsh ./update.ps1 [-WhatIf] [-SkipRetire]` | Run the retire steps, update the tools, pull and sync the dotfiles and run the setup actions |
 | `pwsh ./sync.ps1 [-NoPull] [-NoPrompt] [-CopyBack] [-WhatIf]` | Pull the repo, apply it to this machine and report local changes, offering to copy each one back into the repo |
-| `pwsh ./retire.ps1 -WhatIf` | Preview removing retired tools and leftover stow links |
+| `pwsh ./retire.ps1 -WhatIf` | Preview removing retired tools |
 | `pwsh -c 'Invoke-Pester tests'` | Run the tests. Install Pester once with `pwsh -c 'Install-Module Pester -MinimumVersion 6.0 -Scope CurrentUser -Force'` |
 
 ## Working on This Repo
@@ -42,7 +42,7 @@ It's a personal dotfiles repo: write its docs for its owner, even the parts othe
 - The repo holds the intended settings and each machine has real copies. Sync reads the repo's working tree, so `pwsh ./sync.ps1 -NoPull` tries out uncommitted edits. It never commits or pushes: after copying back, review with `git diff` and stage what you want.
 - Tools write machine-specific entries into some live files (herdr's hook and GitKraken's marketplace in `~/.claude/settings.json`). They stay local: answer `i` at sync's prompt to ignore them until the file changes, or discard them from the repo after copying back.
 - Sync keeps a last-applied copy of each file in `~/.local/state/dotfiles/applied/` and backups in `~/.local/state/dotfiles/backup/`. Deleting the folder resets tracking.
-- To remove a tool, delete its steps from `install.ps1` and `update.ps1`, its entries from `dotfiles.json` and its files from the repo, then add a retire step to `lib/Retire.psm1` and call it from `Invoke-RetireSteps`. A retire step only removes, never installs, and prints one `-` line when there's nothing to remove.
+- To remove a tool, delete its steps from `install.ps1` and `update.ps1`, its entries from `dotfiles.json` and its files from the repo, then add a retire step to `lib/Retire.psm1` and add it to `Get-RetireSteps`'s list. A retire step only removes, never installs, and prints one `-` line when there's nothing to remove.
 - `-WhatIf` must change nothing. Each script turns it into `Set-DryRun` and then sets `$WhatIfPreference = $false`; commands that change things go through `Invoke-Step`, and file writes through helpers that check the dry-run flag.
 - Tests are Pester tests in `tests/`. Tests that would run `sudo`, `apt` or an installed tool (herdr, dotnet, systemctl, …) put fakes first on `PATH` so the real ones are never called; the sync tests run real `git` in temp folders.
 - Only commit hand-written Claude Code config under `claude/` (settings, `local-plugins/`, skills, `CLAUDE.md`, etc.) — never credentials, history, sessions, or plugin caches. `.gitignore` allowlists the safe paths. `claude/local-plugins` isn't in `dotfiles.json`: Claude Code and opencode load it straight from the repo.

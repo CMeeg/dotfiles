@@ -198,35 +198,6 @@ Describe 'sync.ps1 apply' {
     $result.Output | Should -Not -Match 'synced'
   }
 
-  It 'refuses to write through a link into the repo' {
-    New-Item -ItemType SymbolicLink -Path "$h/.plainrc" -Target "$r/plainrc" | Out-Null
-    Write-FixtureFile "$r/plainrc" "plain`nrepo edit`n"
-    $result = Invoke-TestSync
-    $result.ExitCode | Should -Be 1
-    $result.Output | Should -Match 'retire\.ps1'
-    Read-FixtureFile "$r/plainrc" | Should -BeExactly "plain`nrepo edit`n"
-    "$h/.otherrc" | Should -Not -Exist
-  }
-
-  It 'refuses to write through a stow-linked parent folder' {
-    New-Item -ItemType Directory -Path "$h/.config" | Out-Null
-    New-Item -ItemType SymbolicLink -Path "$h/.config/app" -Target "$r/cfg" | Out-Null
-    $before = Read-FixtureFile "$r/cfg/app.json"
-    $result = Invoke-TestSync '-InitialApply'
-    $result.ExitCode | Should -Be 1
-    $result.Output | Should -Match 'retire\.ps1'
-    Read-FixtureFile "$r/cfg/app.json" | Should -BeExactly $before
-  }
-
-  It 'refuses a link into the repo when the repo path is itself a link' {
-    New-Item -ItemType SymbolicLink -Path "$($f.Root)/repo-link" -Target $r | Out-Null
-    $env:DOTFILES_REPO = "$($f.Root)/repo-link"
-    New-Item -ItemType SymbolicLink -Path "$h/.plainrc" -Target "$r/plainrc" | Out-Null
-    $result = Invoke-TestSync
-    $result.ExitCode | Should -Be 1
-    $result.Output | Should -Match 'retire\.ps1'
-  }
-
   It 'keeps unicode and a missing final newline byte-exact' {
     Write-FixtureFile "$r/plainrc" "glyph  ✓ é"
     (Invoke-TestSync).ExitCode | Should -Be 0

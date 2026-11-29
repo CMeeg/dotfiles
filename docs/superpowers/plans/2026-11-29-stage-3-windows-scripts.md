@@ -70,8 +70,8 @@ A move that keeps behaviour (spec: repo layout).
 - [x] **Step 3:** `AGENTS.md` "Working on This Repo": a dotfile goes in `<tool>/<file name>` (subfolders only where the tool has them), replacing "the same relative path it has under `$HOME`".
 - [x] **Step 4:** Run `pwsh -c 'Invoke-Pester tests'` on Linux (WSL clone): all pass. Run `git status` and check git shows the moves as renames once staged (`git diff -M --stat` after the developer stages).
 - [x] **Step 5:** `pwsh ./sync.ps1 -NoPull -WhatIf` in WSL: only `~/.claude/settings.json` and `~/.config/opencode/opencode.jsonc` would be written (the plugin path); nothing else.
-- [ ] **Checkpoint:** the developer reviews and commits; after the commit, a real `pwsh ./sync.ps1 -NoPull` in WSL writes those two files and Claude Code and opencode still list the local plugins' skills.
-- [ ] **The developer's step on each Windows machine** (sync doesn't manage Windows files until Task 6): after pulling, change `CLAUDE_CODE_PLUGIN_DIRS` in `%USERPROFILE%\.claude\settings.json` by hand to the clone's `…/.dotfiles/claude/local-plugins` (forward slashes), or the local plugins stop loading there. Undo: put the old path back.
+- [x] **Checkpoint:** the developer reviews and commits; after the commit, a real `pwsh ./sync.ps1 -NoPull` in WSL writes those two files and Claude Code and opencode still list the local plugins' skills.
+- [ ] **The developer's step on each Windows machine** (sync doesn't manage Windows files until Task 6): after pulling, change `CLAUDE_CODE_PLUGIN_DIRS` in `%USERPROFILE%\.claude\settings.json` by hand to the clone's `…/.dotfiles/claude/local-plugins` (forward slashes), or the local plugins stop loading there. Undo: put the old path back. Done on the personal laptop (2026-11-29); the work laptop still needs it.
 
 ### Task 2: Prune the Linux retire steps and the stow hooks
 
@@ -80,12 +80,12 @@ Changes existing behaviour, agreed in the spec (retire steps).
 **Files:** modify `lib/Retire.psm1`, `lib/Sync.psm1`, `lib/Setup.psm1`, `lib/Common.psm1`, `install.ps1`, `update.ps1`, `tests/Retire.Tests.ps1`, `tests/Sync.Tests.ps1`, `tests/Setup.Tests.ps1`, `linux/README.md`, `README.md`.
 
 **Interfaces:**
-- Produces: `Invoke-RetireSteps` (no parameters) that runs `Get-RetireSteps` for the current OS; `Get-RetireSteps` returns `[scriptblock[]]` (empty on Linux after this task). `Test-StowLinksPresent`, `Test-StowLinked`, `Get-RepoLinks`, `Invoke-RetireStow` and the seven tool steps no longer exist.
+- Produces: `Invoke-RetireSteps` (no parameters) that runs `Get-RetireSteps` for the current OS; `Get-RetireSteps` returns the step scriptblocks unrolled, which callers collect with `@(Get-RetireSteps)` (none on Linux after this task). `Test-StowLinksPresent`, `Test-StowLinked`, `Get-RepoLinks`, `Invoke-RetireStow` and the seven tool steps no longer exist.
 
-- [ ] **Step 1:** In `tests/Retire.Tests.ps1`, replace the stow and tool contexts with `It 'Invoke-RetireSteps prints its heading and runs no step on Linux'` (output is exactly the `• Retiring removed tools...` line). Delete the sync tests `refuses to write through a link into the repo`, `…a stow-linked parent folder`, `…when the repo path is itself a link`, and the herdr test that relies on the stow check. Run: the new test fails.
-- [ ] **Step 2:** Remove the steps and hooks listed in the spec (retire steps: "This changes existing code"); remove `Test-LinkInto` from `lib/Common.psm1` if nothing else calls it; keep `Resolve-PhysicalPath` (`Get-RepoDir` calls it) and `Resolve-LinkTarget` (`Resolve-PhysicalPath` calls it). `install.ps1`/`update.ps1`: `-SkipRetire` just prints its skip line.
-- [ ] **Step 3:** Docs: delete `linux/README.md`'s "Migrating a stow machine" section and its lines about the retire steps removing Caddy, the low-ports sysctl and the Aspire .NET tool; `README.md` no longer mentions stow links. Keep `AGENTS.md`'s "To remove a tool" steps.
-- [ ] **Step 4:** Run the suite on Linux: all pass. `pwsh ./install.ps1 -WhatIf` in WSL prints the retire heading with no steps.
+- [x] **Step 1:** In `tests/Retire.Tests.ps1`, replace the stow and tool contexts with `It 'Invoke-RetireSteps prints its heading and runs no step on Linux'` (output is exactly the `• Retiring removed tools...` line). Delete the sync tests `refuses to write through a link into the repo`, `…a stow-linked parent folder`, `…when the repo path is itself a link`, and the herdr test that relies on the stow check. Run: the new test fails.
+- [x] **Step 2:** Remove the steps and hooks listed in the spec (retire steps: "This changes existing code"); remove `Test-LinkInto` from `lib/Common.psm1` if nothing else calls it; keep `Resolve-PhysicalPath` (`Get-RepoDir` calls it) and `Resolve-LinkTarget` (`Resolve-PhysicalPath` calls it). `install.ps1`/`update.ps1`: `-SkipRetire` just prints its skip line.
+- [x] **Step 3:** Docs: delete `linux/README.md`'s "Migrating a stow machine" section and its lines about the retire steps removing Caddy, the low-ports sysctl and the Aspire .NET tool; `README.md` no longer mentions stow links. Keep `AGENTS.md`'s "To remove a tool" steps, saying a new step goes in `Get-RetireSteps`'s list, and drop "leftover stow links" from its `retire.ps1` row.
+- [x] **Step 4:** Run the suite on Linux: all pass. `pwsh ./install.ps1 -WhatIf` in WSL prints the retire heading with no steps.
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 3: Paths on both OSes
@@ -189,7 +189,7 @@ Spec: installing and updating on Windows ("`Invoke-Step` picks its shell per OS"
 **Interfaces:**
 - Produces: `Invoke-Step([string]$Command)`, which on Windows runs `pwsh -NoProfile -Command "$Command; exit `$LASTEXITCODE"` as a child process, checks its exit code, and keeps the same dry-run line and `StepFailed` error.
 - `Invoke-NativeCommand([string]$Command, [string[]]$Arguments) -> [int]`: runs a native command directly (not through a shell), returns its exit code without throwing, and in dry-run prints the `~` line and returns 0. For callers that sort exit codes (winget, Task 8).
-- `Assert-SupportedOs` throws on macOS (no stage targets it) and replaces `Assert-Linux`.
+- `Assert-SupportedOs` throws on macOS (no stage targets it) and replaces `Assert-Linux`. `Add-PathEntry`'s comment, which sits above `Assert-Linux` in `lib/Common.psm1`, moves back to `Add-PathEntry`.
 - `install.ps1` and `update.ps1` call `Invoke-LinuxInstall`/`Invoke-WindowsInstall` (and `…Update`), private functions in each script holding today's step list and the Windows one; `Start-SudoKeepAlive` runs on Linux only.
 - `Setup.psm1`: `Invoke-SetupActions` dispatches by OS here (Linux: today's four; Windows: an empty list that Task 10 fills).
 

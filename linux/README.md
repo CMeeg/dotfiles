@@ -48,7 +48,7 @@ pwsh ./update.ps1
 
 > On other machines, run `git pull --autostash` in `~/.dotfiles` first, then `pwsh ./update.ps1`, so the updater's own changes (e.g. new retire steps) apply in the same run.
 > GitKraken and Node are only reinstalled when a newer version is available; the other programs re-run their installer or update command every time.
-> Both `install.ps1` and `update.ps1` run the retire steps first ([`retire.ps1`](../retire.ps1) runs them on their own): they remove tools this repo no longer installs, and the stow links from before the repo switched to `sync.ps1`.
+> Both `install.ps1` and `update.ps1` run the retire steps first ([`retire.ps1`](../retire.ps1) runs them on their own): they remove tools this repo no longer installs.
 
 ## Syncing dotfiles
 
@@ -66,16 +66,6 @@ pwsh ./sync.ps1 -WhatIf    # preview
 * Tools such as herdr and GitKraken write entries for this machine into `~/.claude/settings.json`, so it differs from the repo on every machine. Answer `i` to stop seeing it until the file changes, or discard those entries from the repo after copying back.
 * The `d` option and the merge editor use VS Code (`code`), which works in any WSL terminal, including SSH sessions and the Herdr app's terminals (see [herdr app (Windows) → WSL](#herdr-app-windows--wsl)).
 * `-NoPrompt` reports without asking, and `-CopyBack` copies every local change back without asking.
-
-## Migrating a stow machine
-
-Machines set up before the repo moved to `sync.ps1` have their dotfiles linked into the repo by GNU Stow. To move one over:
-
-* Commit and push any dotfile changes you want to keep, but discard entries tools added for this machine (GitKraken's marketplace and plugin entries and herdr's hook in `claude/settings.json`). The tools add them back: GitKraken on its own, herdr through the installer's setup actions.
-* `cd ~/.dotfiles && git pull --autostash`
-* `./bootstrap.sh`
-
-The installer's retire steps replace each stow link with a real copy (and record it, so sync treats it as already applied), delete links to files the repo no longer manages, and remove stow.
 
 ## Manual setup
 
@@ -181,11 +171,7 @@ Tailscale runs on Windows, and forwards to WSL's SSH server and to the dev proxy
 ### Caddy
 
 * Caddy runs on Windows as the dev proxy and serves dev servers in WSL too: see [dev-proxy/README.md](../dev-proxy/README.md)
-* WSL doesn't install it, and the retire steps remove an apt-installed Caddy, with its apt repo and keyring
-* `apt remove` keeps `/etc/caddy`, `/var/lib/caddy` (with the old local certificate authority's key) and the `caddy` user, and `dpkg -l caddy` shows it as `rc`; `sudo apt purge caddy` removes them all
-* Caddy's old local certificate authority roots stay in the trust stores: see the dev proxy's clean-up step in [Moving a project onto the service](../dev-proxy/README.md#moving-a-project-onto-the-service)
-* Left on purpose, as they're small and other tools may use them: `debian-keyring`, `debian-archive-keyring` and `apt-transport-https`, installed alongside Caddy's apt repo, and `libnss3-tools` in the base packages
-* The retire steps also remove the low-ports sysctl (`/etc/sysctl.d/50-unprivileged-ports.conf`) and put the kernel's default back, unless the file holds other settings
+* WSL doesn't install it
 
 ### Aspire CLI
 
@@ -194,7 +180,7 @@ Tailscale runs on Windows, and forwards to WSL's SSH server and to the dev proxy
   * `--skip-path` stops the installer appending to `~/.bashrc` (which sync manages) — `bash/.bashrc` already adds `~/.aspire/bin` to `PATH`
   * `reload` - reload bash (using alias)
   * `aspire --version` - verify the CLI is installed
-* Use the install script on every machine, not the .NET global tool (`dotnet tool install -g aspire.cli`) — the retire steps in `install.ps1` and `update.ps1` remove the global tool if they find it; run `pwsh ./install.ps1` to reinstall Aspire with the script
+* Use the install script on every machine, not the .NET global tool (`dotnet tool install -g aspire.cli`)
 * Running Aspire apps also needs the [.NET SDK](https://aspire.dev/get-started/prerequisites/) and a container runtime
 
 ### OpenCode

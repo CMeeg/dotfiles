@@ -41,20 +41,6 @@ function Get-SyncAction {
   'RemovedButChanged'
 }
 
-# True if $Target, or a folder between it and home, is a link into the repo, as stow makes them. Writing
-# through one would edit the repo file instead of a live copy.
-function Test-StowLinked {
-  [OutputType([bool])]
-  param([string]$Target, [string]$RepoDir)
-  $stop = (Get-HomeDir).TrimEnd('/')
-  $path = $Target
-  while ($path -and $path.Length -gt $stop.Length) {
-    if (Test-LinkInto $path $RepoDir) { return $true }
-    $path = [IO.Path]::GetDirectoryName($path)
-  }
-  $false
-}
-
 # True if the repo file has no uncommitted changes and is tracked (git status lists neither).
 function Test-RepoFileCommitted {
   [OutputType([bool])]
@@ -83,8 +69,6 @@ function Update-CommittedBases {
   $repoDir = Get-RepoDir
   $homeDir = Get-HomeDir
   foreach ($file in Get-ManagedFiles $repoDir) {
-    # Invoke-Sync refuses stow links; nothing to record for them.
-    if (Test-StowLinked $file.Target $repoDir) { continue }
     $repoText = Read-TextFile (Join-Path $repoDir $file.Source)
     if ($null -eq $repoText) { continue }
     $repo = Expand-Placeholders $repoText $homeDir $repoDir
@@ -391,12 +375,6 @@ function Invoke-Sync {
     throw "The dotfiles repo has unresolved git conflicts in: $($unmerged -join ', ') — resolve them in $repoDir, then run ./sync.ps1"
   }
   $files = @(Get-ManagedFiles $repoDir)
-
-  foreach ($file in $files) {
-    if (Test-StowLinked $file.Target $repoDir) {
-      throw "$($file.Target) is still a stow link into the repo — run ./retire.ps1 first"
-    }
-  }
 
   $managedTargets = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
   foreach ($file in $files) {

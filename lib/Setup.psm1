@@ -31,11 +31,6 @@ function Invoke-HerdrIntegration {
   $current = [bool]($status | Where-Object { $_ -match "^${Agent}: current\b" })
   $config = $script:HerdrAgentConfig[$Agent]
   $configPath = "$(Get-HomeDir)/$($config.Path)"
-  # herdr would write its entry through the link into the repo, where it isn't meant to be.
-  if (Test-LinkInto $configPath (Get-RepoDir)) {
-    Write-Skip "$configPath is still a stow link into the repo — skipping herdr's $Agent integration until ./retire.ps1 has run"
-    return
-  }
   $configText = Read-TextFile $configPath
   $referenced = $null -ne $configText -and $configText.Contains($config.Marker)
   if ($current -and $referenced) {
