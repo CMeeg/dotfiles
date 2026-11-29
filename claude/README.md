@@ -14,15 +14,14 @@
 
 ### Windows
 
-* Install [Git for Windows](https://git-scm.com/downloads/win) first (recommended)
-  * `winget install --id Git.Git`
+* Install [Git for Windows](https://git-scm.com/downloads/win) first (recommended), as [windows/README.md](../windows/README.md#git-and-the-dotfiles-repo) describes
   * With it, Claude Code can use its Bash tool. Without it, Claude Code falls back to PowerShell.
 * Install Claude Code (PowerShell, not admin)
   * `irm https://claude.ai/install.ps1 | iex`
   * If the installer warns that `%USERPROFILE%\.local\bin` isn't on your `PATH`, add it to your user `PATH` (Settings → System → About → Advanced system settings → Environment Variables)
   * Open a new terminal and run `claude --version` to verify
 * Install Python and make sure `python` is on `PATH` (see [Tips](#tips))
-  * `winget install --id Python.Python.3.15`, or the latest 3.x (`winget search --id Python.Python.3` lists them)
+  * With uv, as [windows/README.md](../windows/README.md#node-python-and-other-runtimes) describes
 * Run `claude` from a project folder and follow the prompts to sign in
 * Run `claude doctor` to check the install
 

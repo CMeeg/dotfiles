@@ -1,0 +1,403 @@
+# Stage 3: Windows in the dotfiles scripts — implementation plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** `install.ps1`, `update.ps1`, `sync.ps1` and `retire.ps1` set up and update a Windows 11 machine the way they do Debian, from the same repo and modules.
+
+**Architecture:** The shared modules in `lib/` become OS-aware where they touch paths, shells and line endings, without changing what they do on Linux. Windows-only work lives in its own modules (winget packages, Windows tools, Windows settings), called from the same scripts, which pick the steps for the OS they run on. The repo is first reorganised to `<tool>/<file name>` and the Linux retire steps are pruned, so the Windows work starts from less code.
+
+**Tech Stack:** PowerShell 7 (and Windows PowerShell 5.1 for `bootstrap.ps1` and `windows/remove-chocolatey.ps1`), Pester 6, git, winget, uv.
+
+**Spec:** [`docs/superpowers/specs/2026-11-06-cross-platform-dotfiles-design.md`](../specs/2026-11-06-cross-platform-dotfiles-design.md), section "Stage 3 design" (every decision this plan builds is there, with its reasons). Inputs: the [personal laptop's](./2026-11-27-stage-2-windows-setup.md) and [work laptop's](./2026-11-28-stage-2-windows-setup-work-laptop.md) Stage 2 records.
+
+## Global Constraints
+
+- **Linux behaviour doesn't change** except where a task says so (the pruned retire steps, uv and pnpm on Linux, the plugin path move). The Linux test suite passes after every task.
+- **Git:** agents don't stage, commit, push, stash, pull or switch branches, and move or delete files with plain file operations. Each task ends at a checkpoint where the developer reviews `git diff` and commits.
+- **This machine is live:** agents install, uninstall, update or reconfigure nothing, and run `install.ps1`, `update.ps1`, `sync.ps1` (without `-WhatIf`), `retire.ps1` and `remove-chocolatey.ps1` only when the developer asks. Read-only checks go to the developer first as a numbered list. Anything needing admin is the developer's.
+- **Secrets:** never read or print `~/.secrets`, `~/.secrets.ps1`, `~/.gitconfig.local`, SSH private keys, `*.token` files or credential files.
+- **File style (`AGENTS.md`):** 2-space indent for JSON, JSONC, YAML, TOML, PowerShell; scripts and modules start with `Set-StrictMode -Version Latest` and `$ErrorActionPreference = 'Stop'`; Markdown isn't hard-wrapped; files stay LF (check with `tr -cd '\r' < <file> | wc -c`), except `windows-terminal/settings.json`, which is 4-space (Terminal's format).
+- **Output:** the existing `Write-Status` (`•`), `Write-Ok` (`✓`), `Write-Skip` (`-`), `Write-Warn` (`!`) and `Write-Dry` (`~`) lines. `-WhatIf` changes nothing on either OS.
+- **Docs:** placeholders (`<user>`, `<host>`, `<distro>`) outside `docs/superpowers/plans/`.
+- **Names marked *provisional* in the spec** (`@DOCUMENTS@`, `PROJECTS_DIR`, `.gitconfig.local`, the distro name `Debian`) are used as written; a rename later is done everywhere at once.
+- **Windows PowerShell 5.1 scripts** (`bootstrap.ps1`, `windows/remove-chocolatey.ps1`) are ASCII-only source, writing `•`, `✓`, `—` as `[char]` codes (5.1 reads BOM-less UTF-8 as ANSI). `bootstrap.ps1 -WhatIf` installing PowerShell 7 is the one stated exception to "`-WhatIf` changes nothing", as for `bootstrap.sh`.
+- **Tests run on both OSes:** `pwsh -c 'Invoke-Pester tests'` on Windows and in WSL (each from its own clone; the developer pushes and pulls between them).
+
+## Review Focus
+
+1. **A home path whose case differs between config and `GetFolderPath`** (`C:\Users\Name` vs `c:\users\name`): copy-back and state still match it. Test in Task 3.
+2. **A live file with mixed CRLF and LF lines**: compared as LF, reported once, copied back as LF. Test in Task 5.
+3. **A Windows target whose parent folder doesn't exist yet** (Terminal's `LocalState` before Terminal's first start, `%APPDATA%\herdr`): sync creates it, as on Linux. Test in Task 6.
+4. **A winget install that fails or is cancelled at its UAC prompt**: the step warns with the id and the run carries on to the next package, rather than stopping the whole install. Test in Task 8.
+5. **`PATH` in the running script after winget installs a tool** (a fresh machine): later steps find the new tool without a new terminal. Test in Task 8.
+
+## Files
+
+| File | Responsibility | Tasks |
+|---|---|---|
+| `dotfiles.json` | the manifest, with `windows` keys | 1, 6 |
+| `lib/Common.psm1` | paths, output, `Invoke-Step`, file I/O for both OSes | 2, 3, 7 |
+| `lib/Manifest.psm1` | manifest entries, targets, placeholders | 3, 4, 6 |
+| `lib/State.psm1` | last-applied copies, ignores, backups | 3 |
+| `lib/Sync.psm1` | sync's apply, merge, report and copy-back | 2, 5 |
+| `lib/Retire.psm1` | retire steps per OS | 2, 11 |
+| `lib/Setup.psm1` | setup actions (Linux, plus the OS dispatch) | 2, 10 |
+| `lib/Tools.psm1` | read-only lookups about Linux tools | 9 |
+| `lib/Winget.psm1` (new) | winget lookups, installs and upgrades of a package list | 8 |
+| `lib/WindowsPackages.psm1` (new) | the Windows package list | 8 |
+| `lib/WindowsEnvironment.psm1` (new) | registry and persisted-environment wrappers, and refreshing the process `PATH` | 8 (used by 10, 11) |
+| `lib/WindowsTools.psm1` (new) | Windows tools with their own installers and lookups (.NET, Ruby, uv, Claude Code, herdr, Herdr app, VS Code extensions, fnm) | 9 |
+| `lib/WindowsSettings.psm1` (new) | Windows setup actions, registry and user-environment wrappers, elevation | 10 |
+| `install.ps1`, `update.ps1`, `retire.ps1`, `sync.ps1` | per-OS step lists | 2, 7, 9, 10, 11 |
+| `bootstrap.ps1` (new) | Windows bootstrap, Windows PowerShell 5.1 | 12 |
+| `windows/remove-chocolatey.ps1` (new, temporary) | the one-off Chocolatey removal | 13 |
+| config files (`git/.gitconfig`, `windows-terminal/settings.json`, `powershell/…`, `claude/settings.json`) | content changes the design decided | 6 |
+| `tests/*` | both OSes | every task |
+| docs | `AGENTS.md`, `README.md`, `windows/README.md`, `wsl/README.md`, `linux/README.md`, `claude/README.md` | each task updates what it changes; 14 finishes |
+
+---
+
+### Task 1: Reorganise the repo to `<tool>/<file name>`
+
+A move that keeps behaviour (spec: repo layout).
+
+**Files:** move as in the spec's table (`starship/starship.toml`, `superfile/config.toml`, `herdr/config.toml`, `opencode/{opencode.jsonc,cli.json,README.md}`, `claude/{settings.json,CLAUDE.md,local-plugins/}`, `herdr-app/{settings.json,themes/,layouts/,mods/}`); modify `dotfiles.json`, `.gitignore`, `claude/settings.json` (`CLAUDE_CODE_PLUGIN_DIRS`), `opencode/opencode.jsonc` (`skills`), `AGENTS.md`, `claude/README.md`, `linux/README.md`, `windows/README.md`, `opencode/README.md`, `tests/Manifest.Tests.ps1`, `tests/Setup.Tests.ps1`.
+
+**Interfaces:** Produces the new source paths that every later task uses.
+
+- [ ] **Step 1:** Replace `tests/Manifest.Tests.ps1`'s "real manifest covers every stow package file" with `It 'real manifest lists every dotfile in the tool folders'`: every file under `bash/`, `git/`, `starship/`, `superfile/`, `herdr/`, `opencode/` (except `README.md`) and `claude/settings.json`, `claude/CLAUDE.md` is a `source` in `dotfiles.json`. Run it: fails (old paths).
+- [ ] **Step 2:** Move the files with plain file operations (not `git mv`); update `dotfiles.json` sources (targets unchanged), the `.gitignore` allowlist (`claude/*` with `!claude/settings.json`, `!claude/CLAUDE.md`, `!claude/README.md`, `!claude/local-plugins/`, `!claude/keybindings.json`, `!claude/agents/`, `!claude/commands/`, `!claude/skills/` and `claude/skills/synced/` ignored), `@DOTFILES@/claude/local-plugins` in `claude/settings.json` and every `skills` entry in `opencode/opencode.jsonc`, and each doc and test path (search for `claude/.claude`, `.config/herdr`, `.config/opencode`, `.config/starship`, `.config/superfile`, `herdr-app/.config`).
+- [ ] **Step 3:** `AGENTS.md` "Working on This Repo": a dotfile goes in `<tool>/<file name>` (subfolders only where the tool has them), replacing "the same relative path it has under `$HOME`".
+- [ ] **Step 4:** Run `pwsh -c 'Invoke-Pester tests'` on Linux (WSL clone): all pass. Run `git status` and check git shows the moves as renames once staged (`git diff -M --stat` after the developer stages).
+- [ ] **Step 5:** `pwsh ./sync.ps1 -NoPull -WhatIf` in WSL: only `~/.claude/settings.json` and `~/.config/opencode/opencode.jsonc` would be written (the plugin path); nothing else.
+- [ ] **Checkpoint:** the developer reviews and commits; after the commit, a real `pwsh ./sync.ps1 -NoPull` in WSL writes those two files and Claude Code and opencode still list the local plugins' skills.
+- [ ] **The developer's step on each Windows machine** (sync doesn't manage Windows files until Task 6): after pulling, change `CLAUDE_CODE_PLUGIN_DIRS` in `%USERPROFILE%\.claude\settings.json` by hand to the clone's `…/.dotfiles/claude/local-plugins` (forward slashes), or the local plugins stop loading there. Undo: put the old path back.
+
+### Task 2: Prune the Linux retire steps and the stow hooks
+
+Changes existing behaviour, agreed in the spec (retire steps).
+
+**Files:** modify `lib/Retire.psm1`, `lib/Sync.psm1`, `lib/Setup.psm1`, `lib/Common.psm1`, `install.ps1`, `update.ps1`, `tests/Retire.Tests.ps1`, `tests/Sync.Tests.ps1`, `tests/Setup.Tests.ps1`, `linux/README.md`, `README.md`.
+
+**Interfaces:**
+- Produces: `Invoke-RetireSteps` (no parameters) that runs `Get-RetireSteps` for the current OS; `Get-RetireSteps` returns `[scriptblock[]]` (empty on Linux after this task). `Test-StowLinksPresent`, `Test-StowLinked`, `Get-RepoLinks`, `Invoke-RetireStow` and the seven tool steps no longer exist.
+
+- [ ] **Step 1:** In `tests/Retire.Tests.ps1`, replace the stow and tool contexts with `It 'Invoke-RetireSteps prints its heading and runs no step on Linux'` (output is exactly the `• Retiring removed tools...` line). Delete the sync tests `refuses to write through a link into the repo`, `…a stow-linked parent folder`, `…when the repo path is itself a link`, and the herdr test that relies on the stow check. Run: the new test fails.
+- [ ] **Step 2:** Remove the steps and hooks listed in the spec (retire steps: "This changes existing code"); remove `Test-LinkInto` from `lib/Common.psm1` if nothing else calls it; keep `Resolve-PhysicalPath` (`Get-RepoDir` calls it) and `Resolve-LinkTarget` (`Resolve-PhysicalPath` calls it). `install.ps1`/`update.ps1`: `-SkipRetire` just prints its skip line.
+- [ ] **Step 3:** Docs: delete `linux/README.md`'s "Migrating a stow machine" section and its lines about the retire steps removing Caddy, the low-ports sysctl and the Aspire .NET tool; `README.md` no longer mentions stow links. Keep `AGENTS.md`'s "To remove a tool" steps.
+- [ ] **Step 4:** Run the suite on Linux: all pass. `pwsh ./install.ps1 -WhatIf` in WSL prints the retire heading with no steps.
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 3: Paths on both OSes
+
+Spec: placeholders and paths ("Home on Windows", "Paths inside the scripts use `/`"), sync on Windows ("State folder"), testing ("One suite on both OSes").
+
+**Files:** modify `lib/Common.psm1`, `lib/State.psm1`, `lib/Manifest.psm1`, `tests/TestHelpers.psm1`, `tests/Common.Tests.ps1`, `tests/Manifest.Tests.ps1`, `tests/Sync.Tests.ps1`.
+
+**Interfaces:**
+- Produces in `Common.psm1`:
+  - `ConvertTo-SlashPath([string]$Path) -> [string]`: `\` → `/`.
+  - `Get-HomeDir`: `$env:HOME` if set, else `[Environment]::GetFolderPath('UserProfile')`, through `ConvertTo-SlashPath`.
+  - `Get-StateDir`: `$env:DOTFILES_STATE`, else `%LOCALAPPDATA%/dotfiles` on Windows, else `~/.local/state/dotfiles`.
+  - `Get-PathComparison -> [StringComparison]`: `OrdinalIgnoreCase` on Windows, `Ordinal` elsewhere.
+  - `Test-PathUnder([string]$Path, [string]$Directory) -> [bool]` and `Test-SamePath([string]$A, [string]$B) -> [bool]`, using it.
+  - `Resolve-PhysicalPath` accepting a drive-letter root (`C:/…`).
+  - `Resolve-TargetPath` returning a `/` path.
+- `State.psm1` uses `Test-PathUnder` for `Get-HomeRelativePath`; sync's target sets use a comparer matching `Get-PathComparison`.
+
+- [ ] **Step 1:** Tests (both OSes unless marked):
+  - `It 'Get-HomeDir falls back to the user profile folder when HOME is unset'` (Windows: equals `ConvertTo-SlashPath ([Environment]::GetFolderPath('UserProfile'))`).
+  - `It 'Get-StateDir is under LOCALAPPDATA on Windows'` (Windows) / `…under ~/.local/state on Linux` (Linux).
+  - `It 'Resolve-TargetPath expands %APPDATA% and returns forward slashes'` (Windows).
+  - `It 'Resolve-PhysicalPath keeps a drive-letter path'` (Windows: `C:/Windows` → `C:/Windows`).
+  - `It 'Get-HomeRelativePath matches home in any case on Windows'` (Review Focus 1: target `C:/USERS/X/.gitconfig` with home `C:/Users/x` → `.gitconfig`).
+  - `TestHelpers.psm1`'s seed manifest gets a `windows` key per entry, the same `~/…` target.
+  - Run on Windows: these fail, and most existing sync tests fail too (no `windows` keys before the fixture change, `/` vs `\`).
+- [ ] **Step 2:** Implement the interfaces above; normalise every path where it enters (`Get-HomeDir`, `Get-RepoDir`, `Resolve-TargetPath`, `GetFullPath` results, `Get-ChildItem` `FullName`s in `Get-AppliedTargets`, `Get-IgnoredTargets` and the managed-folder scan); replace `StartsWith(…, Ordinal)` and `[StringComparer]::Ordinal` sets for paths with the comparison helpers.
+- [ ] **Step 3:** Run the whole suite on Windows and on Linux: all pass (on Windows, tests needing bash fakes are skipped with `-Skip:(-not $IsLinux)` until their Windows counterparts exist).
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 4: Windows forms of the placeholders
+
+Spec: placeholders and paths (forward slashes on apply; three forms on copy-back).
+
+**Files:** modify `lib/Manifest.psm1`, `tests/Manifest.Tests.ps1`.
+
+**Interfaces:**
+- Produces: `Expand-Placeholders` unchanged in signature (writes `/` paths, which Task 3's `Get-HomeDir`/`Get-RepoDir` already give).
+- `ConvertTo-Placeholders` unchanged in signature, recognising on Windows each of `C:/Users/x`, `C:\Users\x` and `C:\\Users\\x` for both the repo path and home, case-insensitively, followed by `/`, `\`, a quote, whitespace, `:` or the end.
+
+- [ ] **Step 1:** Tests (Windows):
+  - `It 'ConvertTo-Placeholders turns each Windows form of home into @HOME@'`: `"C:/Users/x/a"`, `"C:\Users\x\a"`, `"C:\\Users\\x\\a"`, `"c:/users/X/a"` → `"@HOME@/a"`, `"@HOME@\a"`, `"@HOME@\\a"`, `"@HOME@/a"`.
+  - `It 'ConvertTo-Placeholders turns the repo path into @DOTFILES@ before home in every form'`.
+  - `It 'ConvertTo-Placeholders leaves C:\Users\x2 alone'`.
+  - `It 'Expand-Placeholders writes forward slashes in a JSON string'`: `"@DOTFILES@/claude/local-plugins"` with repo `C:/Users/x/.dotfiles` → `"C:/Users/x/.dotfiles/claude/local-plugins"`, and the result parses with `ConvertFrom-Json`.
+  - Run: they fail.
+- [ ] **Step 2:** Implement in `ConvertTo-PathToken`: on Windows build the three spellings from the `/` path and match them with `RegexOptions.IgnoreCase`; the lookahead adds `\\`. Linux keeps today's exact-case pattern.
+- [ ] **Step 3:** Both suites pass.
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 5: CRLF read as LF
+
+Spec: sync on Windows ("Line endings").
+
+**Files:** modify `lib/Sync.psm1`, `tests/Sync.Tests.ps1`.
+
+**Interfaces:** Produces `ConvertTo-LfText([AllowEmptyString()][string]$Text) -> [string]` (`\r\n` → `\n`) in `Sync.psm1`, applied to the live text where sync reads it (comparison, merge input, local-change report, copy-back, ignore hash). The repo text and what sync writes are unchanged.
+
+- [ ] **Step 1:** Tests (both OSes):
+  - `It 'a live file that differs only by CRLF is not a local change'` (live `"a`r`nb`r`n"`, repo `"a`nb`n"`, base the repo text → action `None`, nothing written, summary has 0 local changes).
+  - `It 'a CRLF live file with a real change reports only that change and copies back as LF'`.
+  - `It 'a live file with mixed line endings is compared as LF'` (Review Focus 2).
+  - `It 'merging a CRLF live file writes an LF result'`.
+  - Run: they fail.
+- [ ] **Step 2:** Implement: `$live = ConvertTo-LfText (Read-TextFile $target)` wherever `Invoke-Sync` and `Update-CommittedBases` read a live file, and for new files under managed folders.
+- [ ] **Step 3:** Both suites pass; the byte-exact unicode tests still pass.
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 6: Windows manifest entries and config content
+
+Spec: manifest and targets, per-machine values and secrets, the Terminal format and Debian profile.
+
+**Files:** modify `dotfiles.json`, `lib/Manifest.psm1` (`@DOCUMENTS@` in targets), `git/.gitconfig`, `windows-terminal/settings.json`, `powershell/Microsoft.PowerShell_profile.ps1`, `claude/settings.json`, `.editorconfig`, `tests/Manifest.Tests.ps1`, `tests/Sync.Tests.ps1`.
+
+**Interfaces:** Produces `Resolve-TargetPath` expanding a leading `@DOCUMENTS@` to `ConvertTo-SlashPath ([Environment]::GetFolderPath('MyDocuments'))` (Windows only; on Linux an entry whose target uses it has no `linux` key anyway).
+
+- [ ] **Step 1:** Tests:
+  - `It 'Resolve-TargetPath expands @DOCUMENTS@ to the Documents known folder'` (Windows).
+  - `It 'two entries with one source are applied and tracked separately'` (both OSes, fixture with one source and two targets; editing one live copy reports one local change).
+  - `It 'sync creates a Windows target whose parent folder is missing'` (Review Focus 3; the fixture target uses `%FIXTURE_APPDATA%/…`, with that variable set in-process to a folder under the fixture's home, since `%APPDATA%` and `GetFolderPath` don't follow `HOME`; fixture targets otherwise stay under `~`).
+  - `It 'copies back only the first of two targets that share a source, and reports the second'` (spec: "already copied back from <first target> this run").
+  - `It 'real manifest has a windows key for every entry the spec lists'`: `git/.gitconfig`, `starship/starship.toml`, `herdr/config.toml` (`%APPDATA%/herdr/config.toml`), `claude/settings.json`, `claude/CLAUDE.md`, the profile twice (`@DOCUMENTS@/PowerShell/…`, `@DOCUMENTS@/WindowsPowerShell/…`), `windows-terminal/settings.json` (`%LOCALAPPDATA%/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json`), `vscode/settings.json`, `vscode/keybindings.json` (`%APPDATA%/Code/User/…`), `wsl/.wslconfig` (`~/.wslconfig`), the three Herdr app files and the `herdr-app/mods/tab-autoname` directory entry (`~/.config/herdr-app/…`), and none for `bash/*`, `superfile/*`, `opencode/*`.
+  - Run: they fail.
+- [ ] **Step 2:** Implement `@DOCUMENTS@` and the shared-source copy-back guard in `Invoke-Sync`; add the `windows` keys.
+- [ ] **Step 3:** Content, each as the spec states it:
+  - `git/.gitconfig` ends with `[include]` / `path = ~/.gitconfig.local` (tab-indented, as the file is).
+  - `windows-terminal/settings.json` re-indented to 4 spaces (keys untouched), `profiles.defaults.startingDirectory` `"%PROJECTS_DIR%"`, root `"disabledProfileSources": ["Windows.Terminal.Wsl"]`, the Debian profile replaced by one with a new fixed GUID, `"name": "Debian"`, `"commandline": "wsl.exe -d Debian --cd ~/projects"`, without `source`.
+  - `.editorconfig` gets a `[windows-terminal/settings.json]` section with `indent_size = 4`.
+  - The profile dot-sources `~/.secrets.ps1` when it exists and loses its Chocolatey block.
+  - `claude/settings.json` `permissions.deny` gets `"Read(~/.secrets.ps1)"` after `"Read(~/.secrets)"`.
+- [ ] **Step 4:** Both suites pass; `pwsh ./sync.ps1 -NoPull -WhatIf` on Windows lists the Windows targets and changes nothing (the developer runs it, or approves it as a read-only check).
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 7: Per-OS scripts and runner
+
+Spec: installing and updating on Windows ("`Invoke-Step` picks its shell per OS"), retire steps ("`retire.ps1`, `install.ps1` and `update.ps1` drop `Assert-Linux`").
+
+**Files:** modify `lib/Common.psm1`, `install.ps1`, `update.ps1`, `retire.ps1`, `tests/Common.Tests.ps1`.
+
+**Interfaces:**
+- Produces: `Invoke-Step([string]$Command)`, which on Windows runs `pwsh -NoProfile -Command "$Command; exit `$LASTEXITCODE"` as a child process, checks its exit code, and keeps the same dry-run line and `StepFailed` error.
+- `Invoke-NativeCommand([string]$Command, [string[]]$Arguments) -> [int]`: runs a native command directly (not through a shell), returns its exit code without throwing, and in dry-run prints the `~` line and returns 0. For callers that sort exit codes (winget, Task 8).
+- `Assert-SupportedOs` throws on macOS (no stage targets it) and replaces `Assert-Linux`.
+- `install.ps1` and `update.ps1` call `Invoke-LinuxInstall`/`Invoke-WindowsInstall` (and `…Update`), private functions in each script holding today's step list and the Windows one; `Start-SudoKeepAlive` runs on Linux only.
+- `Setup.psm1`: `Invoke-SetupActions` dispatches by OS here (Linux: today's four; Windows: an empty list that Task 10 fills).
+
+- [ ] **Step 1:** Tests (Windows):
+  - `It 'Invoke-Step runs a PowerShell command on Windows'` (writes a temp file).
+  - `It 'Invoke-Step fails with StepFailed when the last native command exits non-zero'` (`cmd /c exit 3`; proves the `exit $LASTEXITCODE` the spec's Basis lists as unverified).
+  - `It 'Invoke-NativeCommand returns the exit code without throwing'` (`cmd /c exit 3` → 3).
+  - `It 'Invoke-Step never runs bash on Windows'` (a fake `bash.ps1` first on `PATH` that writes a marker file; the marker isn't written).
+  - `It 'install.ps1 -WhatIf runs on Windows and prints no apt, sudo, sshd or linger lines'`.
+  - Run: they fail.
+- [ ] **Step 2:** Implement. `Invoke-WindowsInstall` and `Invoke-WindowsUpdate` start with retire, sync and setup-actions steps only; Tasks 8 to 10 add to them in the order the spec gives (retire → tools → sync → setup actions).
+- [ ] **Step 3:** Both suites pass; `pwsh ./install.ps1 -WhatIf` and `pwsh ./update.ps1 -WhatIf` run cleanly in WSL with the same output as before this task.
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 8: The winget package list
+
+Spec: installing and updating on Windows (the list, updates, "Installed?").
+
+**Files:** create `lib/Winget.psm1`, `lib/WindowsPackages.psm1`, `lib/WindowsEnvironment.psm1`, `tests/Winget.Tests.ps1`, `tests/WindowsEnvironment.Tests.ps1`, `tests/fakes/windows/winget.ps1`; modify `install.ps1`, `update.ps1`.
+
+**Interfaces:**
+- `WindowsPackages.psm1`: `Get-WindowsPackages -> [pscustomobject[]]` of `@{ Id; Arguments = [string[]] }`, in the spec's order. Arguments: `Git.Git` → `'--custom', '/COMPONENTS="gitlfs,assoc,assoc_sh"'`; `Microsoft.PowerShell` → `'--installer-type', 'wix'`. Includes `astral-sh.uv`, `OpenJS.NodeJS.LTS`, `Schniz.fnm`, `pnpm.pnpm`, `jqlang.jq`, `DEVCOM.JetBrainsMonoNerdFont`, `Microsoft.Aspire`, `OctasoftLtd.WSLUI` and the others in the spec's list; not .NET, Ruby or the tools with their own installers (Task 9).
+- `Winget.psm1` (every call through `Invoke-NativeCommand`, with `--source winget --accept-source-agreements`):
+  - `Test-WingetInstalled([string]$Id) -> [bool]` (`winget list --id $Id --exact …`; exit 0 → true, `0x8A150014` → false, anything else throws).
+  - `Install-WingetPackages([pscustomobject[]]$Packages)`: one `•` heading, a `-` line per installed package, and for each missing one `winget install --id <id> --exact --source winget --accept-package-agreements --accept-source-agreements --silent` plus its arguments; a non-zero exit is a `!` line with the id and the loop carries on.
+  - `Update-WingetPackages([pscustomobject[]]$Packages)`: `winget upgrade --id <id> --exact …` per installed package; 0 → `✓`, "No applicable update found" (`0x8A15002B`) → `-`, anything else → `!` with the id.
+- `WindowsEnvironment.psm1` (the wrappers that Tasks 10 and 11 also use, mocked in tests): `Get-RegistryValue([string]$Path, [string]$Name)`, `Set-RegistryValue([string]$Path, [string]$Name, [int]$Value)`, `Get-PersistedEnvironmentVariable([string]$Name, [ValidateSet('User','Machine')][string]$Scope)`, `Set-UserEnvironmentVariable([string]$Name, [AllowNull()][string]$Value)` (`$null` removes it, passed on as `[NullString]::Value`), and `Update-ProcessPath`, which re-reads the machine and user `Path` and keeps entries the process added.
+
+- [ ] **Step 1:** Tests, with the fake `winget.ps1` first on `PATH` recording its arguments and exiting with codes set per test:
+  - `It 'installs only the packages winget doesn't list'`.
+  - `It 'passes a package's extra arguments to winget install'` (Git's `--custom` value, exact).
+  - `It 'a failed or cancelled install warns with the id and carries on'` (Review Focus 4).
+  - `It 'upgrades only listed ids and treats no applicable update as up to date'`.
+  - `It 'Test-WingetInstalled throws on an unexpected exit code'`.
+  - `It 'Update-ProcessPath adds a folder winget put on the user PATH'` (Review Focus 5; the user `Path` read goes through a wrapper mocked with Pester's `Mock`).
+  - `It '-WhatIf prints the winget commands and runs none'`.
+  - Also: `It 'a .ps1 fake on PATH wins over the real winget.exe'` (spec Basis: unverified).
+  - `It 'Set-UserEnvironmentVariable removes a variable when given $null'` (`WindowsEnvironment.Tests.ps1`, against a test-only variable name in the process scope, not the user environment).
+  - Run: they fail.
+  - Read-only check for the developer to approve: `Test-WingetInstalled` against the real winget for `jqlang.jq` (true) and `DenoLand.Deno` (false), confirming `--source winget` keeps the exit codes.
+- [ ] **Step 2:** Implement; call `Install-WingetPackages (Get-WindowsPackages)` then `Update-ProcessPath` from `Invoke-WindowsInstall`, and `Update-WingetPackages` from `Invoke-WindowsUpdate`.
+- [ ] **Step 3:** The Windows suite passes; `pwsh ./install.ps1 -WhatIf` on Windows lists the packages as installed or to install (read-only `winget list` calls; the developer approves the run).
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 9: Tools with their own installers and lookups
+
+Spec: tools on Windows; pnpm and uv on Linux.
+
+**Files:** create `lib/WindowsTools.psm1`, `tests/WindowsTools.Tests.ps1`, fakes for `uv`, `code`, `fnm`, `herdr`, `claude`; modify `lib/Tools.psm1` (`Get-ToolBinDirectories` per OS), `install.ps1`, `update.ps1`, `tests/Tools.Tests.ps1`.
+
+**Interfaces:** in `WindowsTools.psm1`:
+- `Get-SupportedDotnetMajors -> [int[]]`: from `releases-index.json`, channels whose `support-phase` is `active`; on failure a `!` line and the newest installed SDK major.
+- `Install-DotnetSdks`: winget-installs `Microsoft.DotNet.SDK.<major>` for each (through `Install-WingetPackages`). It runs in both `install.ps1` and `update.ps1`, so a new major is picked up on update; `update.ps1` then upgrades the installed SDKs with `Update-WingetPackages`.
+- `Get-LatestRubyId -> [string]`: the newest `RubyInstallerTeam.Ruby.<major>.<minor>` from `winget search --id RubyInstallerTeam.Ruby --source winget`.
+- `Install-Ruby`/`Update-Ruby`: install it if missing; on update, install a newer line and print `! Ruby <old> is still installed — uninstall it with winget when nothing needs it`.
+- `Install-UvPython`/`Update-UvPython`: `uv python install --default`; update also runs `uv python upgrade`.
+- `Set-FnmDefaultSystem`: `fnm default system` unless `fnm list` already shows `system default`.
+- `Install-VsCodeExtensions`: installs the ids in `vscode/extensions.txt` that `code --list-extensions` doesn't show.
+- `Install-ClaudeCodeWindows` (its install script) and `Update-ClaudeCode` (`claude update`, as on Linux), `Install-Herdr`/`Update-Herdr` (its installer; `herdr update`, skipped inside a herdr session as on Linux), `Install-HerdrApp` (its script; no update: it updates itself).
+
+On Linux (`install.ps1`/`update.ps1`): `Install-Uv` (script with `UV_NO_MODIFY_PATH=1`) and the same uv Python steps; `Install-Pnpm` (script with `PNPM_NO_MODIFY_PATH=1`) / `Update-Pnpm` (`pnpm self-update`). `Get-ToolBinDirectories` on Windows: `~/.local/bin`, `%LOCALAPPDATA%/Programs/Herdr/bin`, `%LOCALAPPDATA%/Microsoft/WinGet/Links`. `Get-ToolBinDirectories` and `Get-HerdrCorePath` use `Get-HomeDir` instead of reading `$env:HOME`.
+
+- [ ] **Step 1:** Tests (fakes record their arguments):
+  - `It 'Get-SupportedDotnetMajors returns the active channels'` (fixture JSON with 11.0 active, 10.0 active, 9.0 eol → `11, 10`).
+  - `It 'Get-SupportedDotnetMajors falls back to the newest installed SDK when the lookup fails'`.
+  - `It 'Get-LatestRubyId picks the newest line'` (fake search output with 3.4 and 4.0 → `RubyInstallerTeam.Ruby.4.0`).
+  - `It 'Update-Ruby installs a newer line and leaves the old one with a hint'`.
+  - `It 'Set-FnmDefaultSystem skips when system is already the default'`.
+  - `It 'Install-VsCodeExtensions installs only missing extensions'`.
+  - Linux: `It 'install.ps1 -WhatIf installs uv and pnpm with their PATH edits turned off'`, `It 'update.ps1 -WhatIf runs uv self update, uv python upgrade and pnpm self-update'`.
+  - Run: they fail.
+- [ ] **Step 2:** Implement and add the calls to the Windows and Linux step lists.
+- [ ] **Step 3:** Both suites pass; the `-WhatIf` runs on both OSes list the new steps.
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 10: Windows setup actions and elevation
+
+Spec: Windows settings as setup actions; admin prompts; per-machine values; Herdr app SSH key.
+
+**Files:** create `lib/WindowsSettings.psm1`, `tests/WindowsSettings.Tests.ps1`; modify `lib/Setup.psm1`, `tests/Setup.Tests.ps1`.
+
+**Interfaces:**
+- Consumes: Task 8's `WindowsEnvironment.psm1` wrappers.
+- In `WindowsSettings.psm1`: `Invoke-Elevated([string[]]$Commands) -> [bool]` (`Start-Process pwsh -Verb RunAs -Wait -PassThru` with one `-Command`; false when declined or when its exit code isn't 0), mocked in tests.
+- `Invoke-WindowsSetupActions`, which runs, in order:
+  - `Set-WindowsPowerShellPolicy` (`CurrentUser` `RemoteSigned` through `powershell.exe`).
+  - `Set-ExplorerOptions` (`HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`: `Hidden` = 1, `HideFileExt` = 0).
+  - `Set-ProjectsDirectory` (when unset, sets `PROJECTS_DIR` to the expanded Windows path of `%USERPROFILE%\Projects`, e.g. `C:\Users\<user>\Projects`, saying so; creates the folder it names).
+  - `Set-AdminSettings` (checks `HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem` `LongPathsEnabled` and `HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock` `AllowDevelopmentWithoutDevLicense`, sets the ones not 1 in one `Invoke-Elevated`, then reads both again: `✓` for each now 1, `!` naming each still off).
+  - `New-WslSshKey` (`ssh-keygen -t ed25519 -N '' -C windows-to-wsl-herdr -f ~/.ssh/id_ed25519_wsl` when missing).
+  - `Invoke-HerdrIntegration claude`.
+- `Setup.psm1`: the Windows list from Task 7 gets these; the herdr Claude marker is `herdr-agent-state.ps1` on Windows and `herdr-agent-state.sh` on Linux.
+
+- [ ] **Step 1:** Tests (Windows, all with mocked wrappers):
+  - `It 'sets nothing and asks for no elevation when every setting is already right'`.
+  - `It 'sets long paths and Developer Mode in one elevated call'` (one `Invoke-Elevated` call with both commands).
+  - `It 'warns and carries on when elevation is declined'`.
+  - `It 'reports a setting the elevated call didn't change as still off'` (the second read returns 0).
+  - `It 'sets PROJECTS_DIR to the default only when unset and creates that folder'`.
+  - `It 'keeps an existing PROJECTS_DIR such as D:/Projects'`.
+  - `It 'creates the WSL key only when it is missing'`.
+  - `It 'uses the PowerShell hook as the herdr marker on Windows'`.
+  - `It '-WhatIf prints the elevated commands and calls nothing'`.
+  - Run: they fail.
+- [ ] **Step 2:** Implement and call `Invoke-SetupActions` after sync on Windows.
+- [ ] **Step 3:** Both suites pass.
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 11: Windows retire steps
+
+Spec: retire steps (Windows steps).
+
+**Files:** modify `lib/Retire.psm1`, `tests/Retire.Tests.ps1`.
+
+**Interfaces:** `Get-RetireSteps` on Windows returns `Invoke-RetireAspireScriptInstall` and `Invoke-RetireHerdrInstallerVariables`.
+- `Invoke-RetireAspireScriptInstall`: when `~/.aspire/bin` exists and `Microsoft.Aspire` is installed with winget (`Test-WingetInstalled`), delete the folder and remove its entry from the user `Path`. When winget's Aspire isn't installed yet, skip with `- Aspire's script install stays until winget's Aspire is installed`.
+- `Invoke-RetireHerdrInstallerVariables`: remove `HC_INSTALLING` and `HERDR_INSTALLING` from the user environment when set.
+- The retire steps run before tools, so on a machine's first Windows install the Aspire step skips, and the next `update.ps1` removes the script copy.
+
+- [ ] **Step 1:** Tests (mocked wrappers, fake `winget`):
+  - `It 'removes the Aspire script install and its PATH entry once winget's Aspire is installed'`.
+  - `It 'keeps the Aspire script install while winget's Aspire is missing'`.
+  - `It 'removes the herdr installer variables with NullString, not an empty string'`.
+  - `It 'prints one skip line per step when there is nothing to remove'`.
+  - `It '-WhatIf removes nothing'`.
+  - Run: they fail.
+- [ ] **Step 2:** Implement.
+- [ ] **Step 3:** Both suites pass.
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 12: `bootstrap.ps1`
+
+Spec: installing and updating on Windows (`bootstrap.ps1`).
+
+**Files:** create `bootstrap.ps1`, `tests/Bootstrap.Tests.ps1`.
+
+**Interfaces:** `bootstrap.ps1 [-WhatIf] [-SkipRetire]`, Windows PowerShell 5.1-compatible (no `?:`, `??`, `&&` or `` `e ``); installs PowerShell 7 with `winget install --id Microsoft.PowerShell --source winget --installer-type wix --accept-package-agreements --accept-source-agreements` when `pwsh` isn't found (in `PATH` or `$env:ProgramFiles\PowerShell\7\pwsh.exe`), then runs `pwsh -NoProfile -File install.ps1` with its arguments, and exits with its exit code. Under `-WhatIf` it still installs PowerShell, as `bootstrap.sh` does, and says so.
+
+- [ ] **Step 1:** Tests: `It 'parses in Windows PowerShell 5.1'` (`powershell.exe -NoProfile -Command` with `[Parser]::ParseFile`, zero errors); `It 'runs install.ps1 with the arguments when pwsh exists'` (a fake `pwsh` first on `PATH` that records its arguments). Run: they fail.
+- [ ] **Step 2:** Implement.
+- [ ] **Step 3:** Tests pass.
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 13: `windows/remove-chocolatey.ps1`
+
+Spec: Chocolatey removal. Starts from the reviewed mock-up (kept in the session's scratch folder; its table is reproduced in the spec).
+
+**Files:** create `windows/remove-chocolatey.ps1`, `tests/RemoveChocolatey.Tests.ps1`, fake `choco.ps1`.
+
+**Interfaces:** `remove-chocolatey.ps1 [-Apply]`, Windows PowerShell 5.1. Its main block checks for an elevated session itself and stops with a message if it isn't, rather than using `#Requires -RunAsAdministrator`, which would also stop the non-elevated tests from dot-sourcing its functions. A plan table maps each package to `Adopt` (with its winget id), `Replace`, `Remove` or `Forget`, as the spec lists for both laptops (including every `dotnet-*` band, runtime and desktop runtime, and the work laptop's `visualstudio2022buildtools`). `Remove` of `python315` and `jetbrainsmono` each check a guard first: `python` resolves to uv's (`~/.local/bin`), and GitKraken is no longer the reason to keep the font (a `-Force…` switch per guard, since the font check is manual). Chocolatey itself goes only when `choco list` is empty: back up `lib`, `bin`, `PATH` and the variables to `%LOCALAPPDATA%\chocolatey-removal-backup` first.
+
+- [ ] **Step 1:** Tests (fake `choco` and `winget`, mocked environment wrappers; the script's functions are dot-sourced, with its main block guarded):
+  - `It 'previews without -Apply and calls nothing'`.
+  - `It 'adopts only when winget sees the program'`.
+  - `It 'replaces a portable package by installing with winget before uninstalling'`.
+  - `It 'reports a package not in the plan and leaves it'`.
+  - `It 'does not remove Chocolatey while packages remain'`.
+  - `It 'backs up before deleting the Chocolatey folder'`.
+  - `It 'parses in Windows PowerShell 5.1'`.
+  - Run: they fail.
+- [ ] **Step 2:** Implement.
+- [ ] **Step 3:** Tests pass. The developer runs `powershell -File windows\remove-chocolatey.ps1` (preview) as administrator on the personal laptop and checks every package is in the plan.
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 14: Docs
+
+Spec: every section's "docs change" notes.
+
+**Files:** `AGENTS.md`, `README.md`, `windows/README.md`, `wsl/README.md`, `linux/README.md`, `claude/README.md`, `gitkraken/README.md`.
+
+- [ ] **Step 1:** `README.md`: Windows has `bootstrap.ps1`, `install.ps1` and `update.ps1` too.
+- [ ] **Step 2:** `AGENTS.md`:
+  - Key Commands gets `bootstrap.ps1`.
+  - Conventions names winget, not choco.
+  - "Folders not listed in `dotfiles.json`" no longer lists `windows/`, `wsl/` and `vscode/` as reference configs.
+  - Secrets mentions `~/.secrets.ps1`.
+- [ ] **Step 3:** `windows/README.md` becomes an "Automated setup" section:
+  - Order: install Git, clone, `powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1`.
+  - What stays manual: WSL, the `Host <distro>-wsl` entry, `authorized_keys`, the taste settings, clipboard history, the Search exclusion, Workspace Trust, VS Code Settings Sync (turn off *Settings*, *Keyboard Shortcuts* and *Extensions*), `~/.gitconfig.local`, `~/.secrets.ps1`, Windows variables for programs outside a shell, `PROJECTS_DIR` on a machine that differs, Tailscale, NextDNS, the dev proxy and pgAdmin.
+  - A "Moving an existing Windows machine over" section: `pwsh ./sync.ps1 -NoPull` without `-InitialApply`, keeping local extras in the merge editor; `install.ps1`; `remove-chocolatey.ps1` as administrator; `update.ps1`.
+  - Then the manual reference steps.
+- [ ] **Step 4:** `claude/README.md`'s Windows "Settings" steps become "sync applies `settings.json` and `CLAUDE.md`".
+- [ ] **Step 5:** `linux/README.md`'s automated setup mentions uv and pnpm.
+- [ ] **Step 6:** Check each changed file's CR count is 0 and links resolve.
+- [ ] **Checkpoint:** the developer reviews and commits.
+
+### Task 15: End-to-end checks (the developer's runs)
+
+Spec: testing (end-to-end). Each run is the developer's; the agent prepares the commands and records the results in this plan's Addenda and the spec's Basis.
+
+- [ ] **Step 1: Windows Sandbox.** The developer turns on Windows Sandbox (optional feature, admin). The agent prepares a `.wsb` file in the scratch folder that maps the Windows clone read-only and a logon script that copies it to the sandbox user's home. Inside: install winget if missing, `bootstrap.ps1`, `install.ps1` (approve each UAC prompt), a second `install.ps1` that prints only `-` lines, `update.ps1`. Record what failed.
+- [ ] **Step 2: Personal laptop migration.**
+  - `-WhatIf` runs of `sync.ps1`, `install.ps1`, `update.ps1` and `remove-chocolatey.ps1` first.
+  - Then the order from Task 14: plain sync first, then `install.ps1`, `remove-chocolatey.ps1 -Apply` and `update.ps1`.
+  - Check the spec Basis's unverified rows: Terminal reload without reformatting (change `opacity` in the repo, sync with Terminal open); `JetBrainsMono Nerd Font` in Terminal and VS Code; `python` for Claude Code; `node --version` in a new shell is the system Node; `wsl --update` without admin; Git's components after an upgrade; one adopted program upgrading; `.wslconfig` working (after `wsl --shutdown`).
+- [ ] **Step 3: Work laptop migration.** First the one-off cleanup of that machine's leftovers (the spec's "not retire steps", including uninstalling `Python.Python.3.13`, the Python Launcher, `OpenJS.NodeJS.22` and the Store's WSL UI), prepared as a scratch script for the developer, then the same order as Step 2. Also check the WSL-generated Debian profile, and add its `"hidden": true` entry to the repo if it shows up.
+- [ ] **Step 4:** Update the spec's Basis rows from Unverified to Verified (or record what changed), and correct any spec or doc text the runs proved wrong.
+
+### Task 16: Final review
+
+- [ ] **Step 1:** A subagent that hasn't seen the conversation reviews the branch against the spec's "Stage 3 design", briefed with the Global Constraints. Check each finding; report the ones that hold with the fix.
+- [ ] **Step 2:** List what was deferred (this plan's Addenda) for the developer to decide on.
+
+## Addenda
+
+- **Machine profiles** (a local file naming tool groups such as personal and work) were deferred until one Windows list gets in the way (2026-11-29).
+- **Delete `windows/remove-chocolatey.ps1`** once both laptops have run it, and the backup folder `%LOCALAPPDATA%\chocolatey-removal-backup` once the developer is happy (the developer's call).
+- **Remove the work laptop's Stage 2 record** once this stage no longer needs it (from the personal record's Addenda).
+- **The personal laptop's 128 Nerd Fonts v2 files** go only after Task 15 shows `JetBrainsMono Nerd Font` renders with the v3 files alone (the developer's call).
+- **The old Python launcher** (`C:\WINDOWS\py.exe` on the personal laptop): check in Task 15 whether anything still needs it once uv's Python is in place; uninstall it if not.
+- **The owner's setup-notes gists** still describe Chocolatey and oh-my-posh (from the personal record's Addenda; the developer's, on GitHub).

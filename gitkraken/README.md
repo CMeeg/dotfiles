@@ -17,11 +17,11 @@
     * Theme: GitKraken Dark
     * Notification location: Bottom left
   * Editor
-    * Font: JetBrains Mono
+    * Font: JetBrains Mono (Linux, from apt) or JetBrainsMono Nerd Font (Windows)
     * Font size: 14
     * Word wrap: Check
   * In-App Terminal
-    * Font: JetBrains Mono
+    * Font: JetBrains Mono (Linux, from apt) or JetBrainsMono Nerd Font (Windows)
     * Font size: 14
     * Default In-App terminal:
       * PowerShell (Windows)

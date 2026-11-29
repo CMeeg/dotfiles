@@ -54,12 +54,12 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
 ### powershell and windows terminal
 
 * Install [PowerShell 7](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows)
-  * `winget install --id Microsoft.PowerShell`
+  * `winget install --id Microsoft.PowerShell --source winget --installer-type wix`
+  * `--installer-type wix` installs the MSI into `Program Files\PowerShell\7`. Without it, winget installs the MSIX package (its default since PowerShell 7.6.0), which is for one user only and can't set a `LocalMachine` execution policy or all-users profiles ([Install PowerShell on Windows](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows)). winget keeps whichever one is installed when it upgrades ("WinGet uses the same package format … that was used to install the current version")
 * Windows Terminal comes with Windows 11; to install or update it
   * `winget install --id Microsoft.WindowsTerminal`
-* Install the fonts: JetBrains Mono and its Nerd Font (the Terminal, VS Code and the prompt use the Nerd Font; GitKraken uses JetBrains Mono)
+* Install the JetBrainsMono Nerd Font (the Terminal, VS Code, GitKraken and the prompt all use it; plain JetBrains Mono has no winget package and isn't needed)
   * `winget install --id DEVCOM.JetBrainsMonoNerdFont`
-  * JetBrains Mono has no winget package: download it from [JetBrains Mono](https://www.jetbrains.com/lp/mono/), unzip it, select the files in `fonts/ttf` and choose *Install*
 * Copy Windows Terminal config, with Windows Terminal closed (copy it from File Explorer, or from a Windows PowerShell window started from the Start menu)
   * `windows-terminal/settings.json` -> `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json`
   * Windows Terminal rewrites the file in its own format (4-space indents), so a diff against the repo shows formatting changes even when the settings are the same
@@ -77,12 +77,14 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * `winget install --id OpenJS.NodeJS.LTS`
 * Install [fnm](https://github.com/Schniz/fnm) for projects that need another Node version (the profile below runs `fnm env --use-on-cd`, so a project's `.node-version` or `.nvmrc` switches to it)
   * `winget install --id Schniz.fnm`
-  * `fnm default system` - make the winget Node the default in new shells, so fnm only steps in for projects that ask for another version *(unverified: `fnm list` shows `system`, but `fnm default system` hasn't been tried)*
+  * `fnm default system` - make the winget Node the default in new shells, so fnm only steps in for projects that ask for another version (fnm's docs don't mention it; `fnm list` then shows `* system default`, and a new shell should get the winget Node: check with `node --version`)
 * Install [pnpm](https://pnpm.io/)
   * `winget install --id pnpm.pnpm`
   * A project that pins pnpm in `package.json`'s `packageManager` field gets that version: pnpm switches to it itself (its `pmOnFail` setting decides how). Corepack isn't needed (Node 25 and later don't include it; `npm install -g corepack` adds it for a project that does need it)
 * Install Python, the latest 3.x (Claude Code uses `python`; see [Claude Code → Windows](../claude/README.md#windows))
-  * `winget install --id Python.Python.3.15` (`winget search --id Python.Python.3` lists the versions)
+  * Install [uv](https://docs.astral.sh/uv/), which installs and updates Python the same way on Windows and Linux: `winget install --id astral-sh.uv`
+  * In a new terminal: `uv python install --default` - the latest Python; uv puts its Python executables in `%USERPROFILE%\.local\bin`, and `--default` (which uv calls experimental) adds plain `python` and `python3` ones *(uv's docs don't say whether that includes `python.exe` on Windows: check `python --version` afterwards)*; `uv python upgrade` updates it to the latest patch later
+  * The per-version installers (`Python.Python.3.<minor>`) aren't made for Python 3.16 or later ([Using Python on Windows](https://docs.python.org/3/using/windows.html)), so they're not used
 * Install the .NET SDK of each supported major version (only .NET 10 since .NET 8 and 9 reached end of support on 2026-11-10: [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)); install an older SDK only when a project needs it
   * `winget install --id Microsoft.DotNet.SDK.10`
 * Install the [Aspire CLI](https://aspire.dev/get-started/install-cli/) (the `aspire` plugin's skills use it but never install it)
