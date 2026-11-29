@@ -38,8 +38,54 @@ Describe 'Common' {
     $env:HOME = '/tmp/h'
     $env:DOTFILES_STATE = '/tmp/state'
     Get-StateDir | Should -Be '/tmp/state'
+  }
+
+  It 'Get-StateDir is under ~/.local/state on Linux' -Skip:(-not $IsLinux) {
+    $env:HOME = '/tmp/h'
     $env:DOTFILES_STATE = $null
     Get-StateDir | Should -Be '/tmp/h/.local/state/dotfiles'
+  }
+
+  It 'Get-StateDir is under LOCALAPPDATA on Windows' -Skip:(-not $IsWindows) {
+    $env:DOTFILES_STATE = $null
+    $localAppData = [Environment]::GetFolderPath('LocalApplicationData').Replace('\', '/')
+    Get-StateDir | Should -Be "$localAppData/dotfiles"
+  }
+
+  It 'Get-HomeDir falls back to the user profile folder when HOME is unset' {
+    $env:HOME = $null
+    Get-HomeDir | Should -Be ([Environment]::GetFolderPath('UserProfile').Replace('\', '/'))
+  }
+
+  It 'ConvertTo-SlashPath turns backslashes into forward slashes on Windows' -Skip:(-not $IsWindows) {
+    ConvertTo-SlashPath 'C:\Users\x\a' | Should -Be 'C:/Users/x/a'
+  }
+
+  It 'ConvertTo-SlashPath keeps a backslash on Linux, where it can be part of a name' -Skip:(-not $IsLinux) {
+    ConvertTo-SlashPath '/tmp/a\b' | Should -Be '/tmp/a\b'
+  }
+
+  It 'Resolve-TargetPath expands %APPDATA% and returns forward slashes' -Skip:(-not $IsWindows) {
+    Resolve-TargetPath '%APPDATA%/herdr/config.toml' | Should -Be "$($env:APPDATA.Replace('\', '/'))/herdr/config.toml"
+  }
+
+  It 'Resolve-PhysicalPath keeps a drive-letter path' -Skip:(-not $IsWindows) {
+    $windows = $env:SystemRoot.Replace('\', '/')
+    Resolve-PhysicalPath $windows | Should -Be $windows
+    Resolve-PhysicalPath "$windows/no-such-folder/x" | Should -Be "$windows/no-such-folder/x"
+  }
+
+  It 'Test-PathUnder needs the whole folder name' {
+    Test-PathUnder '/home/u/.gitconfig' '/home/u' | Should -BeTrue
+    Test-PathUnder '/home/u2/.gitconfig' '/home/u' | Should -BeFalse
+  }
+
+  It 'Test-PathUnder ignores case on Windows' -Skip:(-not $IsWindows) {
+    Test-PathUnder 'C:/USERS/X/.gitconfig' 'C:/Users/x' | Should -BeTrue
+  }
+
+  It 'Test-PathUnder is case-sensitive on Linux' -Skip:(-not $IsLinux) {
+    Test-PathUnder '/home/U/.gitconfig' '/home/u' | Should -BeFalse
   }
 
   It 'Invoke-Step prints a dry line and runs nothing in dry-run' {
@@ -49,7 +95,7 @@ Describe 'Common' {
     $out | Should -Match '~ touch'
   }
 
-  It 'Invoke-Step fails a pipeline whose first command fails' {
+  It 'Invoke-Step fails a pipeline whose first command fails' -Skip:(-not $IsLinux) {
     $out = & {
       try { Invoke-Step 'false | cat' } catch { 'threw' }
     } 6>&1 | Out-String
@@ -57,12 +103,12 @@ Describe 'Common' {
     $out | Should -Match ([regex]::Escape('Command failed (exit code 1)'))
   }
 
-  It 'Invoke-Step runs a succeeding command' {
+  It 'Invoke-Step runs a succeeding command' -Skip:(-not $IsLinux) {
     Invoke-Step "touch $tmp/x"
     "$tmp/x" | Should -Exist
   }
 
-  It 'Add-PathEntry puts a folder first on PATH once' {
+  It 'Add-PathEntry puts a folder first on PATH once' -Skip:(-not $IsLinux) {
     $savedPath = $env:PATH
     try {
       $env:PATH = '/usr/bin:/bin'
@@ -74,7 +120,7 @@ Describe 'Common' {
     }
   }
 
-  It 'Resolve-PhysicalPath follows links anywhere in the path' {
+  It 'Resolve-PhysicalPath follows links anywhere in the path' -Skip:(-not $IsLinux) {
     New-Item -ItemType Directory -Path "$tmp/real/sub" | Out-Null
     New-Item -ItemType SymbolicLink -Path "$tmp/link" -Target "$tmp/real" | Out-Null
     Resolve-PhysicalPath "$tmp/link/sub/file.txt" | Should -Be "$tmp/real/sub/file.txt"

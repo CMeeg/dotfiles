@@ -10,7 +10,7 @@ $script:BackupStamp = $null
 function Get-HomeRelativePath {
   param([Parameter(Mandatory)][string]$Target)
   $homeDir = (Get-HomeDir).TrimEnd('/')
-  if (-not $Target.StartsWith("$homeDir/", [StringComparison]::Ordinal)) {
+  if (-not (Test-PathUnder $Target $homeDir)) {
     throw "$Target is outside the home folder $homeDir"
   }
   $Target.Substring($homeDir.Length + 1)
@@ -60,7 +60,7 @@ function Get-AppliedTargets {
   if (-not [IO.Directory]::Exists($root)) { return @() }
   $homeDir = (Get-HomeDir).TrimEnd('/')
   foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Force) {
-    "$homeDir/$($file.FullName.Substring($root.Length + 1))"
+    "$homeDir/$((ConvertTo-SlashPath $file.FullName).Substring($root.Length + 1))"
   }
 }
 
@@ -93,7 +93,7 @@ function Get-IgnoredTargets {
   if (-not [IO.Directory]::Exists($root)) { return @() }
   $homeDir = (Get-HomeDir).TrimEnd('/')
   foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Force) {
-    "$homeDir/$($file.FullName.Substring($root.Length + 1))"
+    "$homeDir/$((ConvertTo-SlashPath $file.FullName).Substring($root.Length + 1))"
   }
 }
 

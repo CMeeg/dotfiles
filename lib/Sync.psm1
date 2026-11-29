@@ -376,7 +376,7 @@ function Invoke-Sync {
   }
   $files = @(Get-ManagedFiles $repoDir)
 
-  $managedTargets = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+  $managedTargets = [Collections.Generic.HashSet[string]]::new([StringComparer]::FromComparison((Get-PathComparison)))
   foreach ($file in $files) {
     $repoText = Read-TextFile (Join-Path $repoDir $file.Source)
     if ($null -eq $repoText) { continue }
@@ -484,7 +484,7 @@ function Invoke-Sync {
     if (-not [IO.Directory]::Exists($directory.Target)) { continue }
     $root = $directory.Target.TrimEnd('/')
     foreach ($item in Get-ChildItem -LiteralPath $root -Recurse -File -Force) {
-      $target = $item.FullName
+      $target = ConvertTo-SlashPath $item.FullName
       if ($managedTargets.Contains($target)) { continue }
       $relative = $target.Substring($root.Length + 1)
       if (Test-ExcludedPath $relative $directory.Exclude) { continue }
@@ -495,7 +495,7 @@ function Invoke-Sync {
   }
 
   # Ignores still in force this run; any other stored ignore is for a file that changed or no longer differs.
-  $keepIgnored = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+  $keepIgnored = [Collections.Generic.HashSet[string]]::new([StringComparer]::FromComparison((Get-PathComparison)))
   if ($localFiles.Count) {
     Write-Status 'Local changes (this machine vs the repo)...'
     $canPrompt = -not $CopyBack -and (Test-CanPrompt -NoPrompt:$NoPrompt)

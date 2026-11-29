@@ -153,7 +153,7 @@ Describe 'sync.ps1 apply' {
     $backups.Count | Should -Be 1
     $backups[0].Name | Should -Be '.plainrc'
     Read-FixtureFile $backups[0].FullName | Should -BeExactly "machine default`n"
-    $result.Output | Should -Match "! .*$([regex]::Escape($backups[0].FullName))"
+    $result.Output | Should -Match "! .*$([regex]::Escape($backups[0].FullName.Replace('\', '/')))"
   }
 
   It "reports a locally deleted file and doesn't recreate it" {
@@ -400,7 +400,7 @@ Describe 'sync.ps1 pull and merge' {
 
   It "an untracked repo file that git status doesn't list isn't treated as committed" {
     $manifest = Get-Content -Raw "$r/dotfiles.json" | ConvertFrom-Json
-    $manifest.entries += [pscustomobject]@{ source = 'newrc'; linux = '~/.newrc' }
+    $manifest.entries += [pscustomobject]@{ source = 'newrc'; linux = '~/.newrc'; windows = '~/.newrc' }
     Write-FixtureFile "$r/dotfiles.json" ($manifest | ConvertTo-Json -Depth 5)
     Write-FixtureFile "$r/newrc" "a`n"
     git -C $r config status.showUntrackedFiles no
@@ -500,7 +500,7 @@ Describe 'sync.ps1 local changes and copy-back' {
   }
 }
 
-Describe 'VS Code merge results' {
+Describe 'VS Code merge results' -Skip:(-not $IsLinux) {
   BeforeEach {
     $saved = @{ HOME = $env:HOME; PATH = $env:PATH; DOTFILES_STATE = $env:DOTFILES_STATE }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "merge-test-$([guid]::NewGuid())"

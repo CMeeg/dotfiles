@@ -1,14 +1,41 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# Paths read from $env:HOME rather than PowerShell's $HOME, which doesn't follow later changes to the variable.
+# Paths inside the scripts use forward slashes on every OS, and each path is converted where it enters
+# (home, the repo, targets, state, and paths .NET or Get-ChildItem hand back).
 
 $script:DryRun = $false
 
+# On Linux a backslash can be part of a file name, so only Windows paths are converted.
+function ConvertTo-SlashPath {
+  [OutputType([string])]
+  param([Parameter(Mandatory)][AllowEmptyString()][string]$Path)
+  if ($IsWindows) { return $Path.Replace('\', '/') }
+  $Path
+}
+
+# Two paths that differ only by case are different files on Linux and the same file on Windows.
+function Get-PathComparison {
+  [OutputType([StringComparison])]
+  param()
+  if ($IsWindows) { return [StringComparison]::OrdinalIgnoreCase }
+  [StringComparison]::Ordinal
+}
+
+# True if $Path is inside $Directory (a whole folder name: /home/u2 isn't inside /home/u).
+function Test-PathUnder {
+  [OutputType([bool])]
+  param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Directory)
+  $Path.StartsWith($Directory.TrimEnd('/') + '/', (Get-PathComparison))
+}
+
+# $env:HOME rather than PowerShell's $HOME, which doesn't follow later changes to the variable; tests set it.
+# Windows doesn't set HOME, so there it's the user profile folder.
 function Get-HomeDir {
   [OutputType([string])]
   param()
-  $env:HOME
+  $homeDir = if ($env:HOME) { $env:HOME } else { [Environment]::GetFolderPath('UserProfile') }
+  ConvertTo-SlashPath $homeDir
 }
 
 # The repo's physical path (links resolved), so it reads the same however the clone was reached; @DOTFILES@
@@ -16,14 +43,16 @@ function Get-HomeDir {
 function Get-RepoDir {
   [OutputType([string])]
   param()
-  $repo = if ($env:DOTFILES_REPO) { $env:DOTFILES_REPO } else { "$(Get-HomeDir)/.dotfiles" }
+  $repo = if ($env:DOTFILES_REPO) { ConvertTo-SlashPath $env:DOTFILES_REPO } else { "$(Get-HomeDir)/.dotfiles" }
   Resolve-PhysicalPath $repo
 }
 
 function Get-StateDir {
   [OutputType([string])]
   param()
-  if ($env:DOTFILES_STATE) { return $env:DOTFILES_STATE }
+  if ($env:DOTFILES_STATE) { return ConvertTo-SlashPath $env:DOTFILES_STATE }
+  # Windows' place for local app data that isn't roamed, which OneDrive leaves alone.
+  if ($IsWindows) { return "$(ConvertTo-SlashPath ([Environment]::GetFolderPath('LocalApplicationData')))/dotfiles" }
   "$(Get-HomeDir)/.local/state/dotfiles"
 }
 
@@ -33,7 +62,7 @@ function Resolve-TargetPath {
   if ($Path -eq '~' -or $Path.StartsWith('~/')) {
     $Path = (Get-HomeDir) + $Path.Substring(1)
   }
-  [Environment]::ExpandEnvironmentVariables($Path)
+  ConvertTo-SlashPath ([Environment]::ExpandEnvironmentVariables($Path))
 }
 
 function Set-DryRun {
@@ -113,17 +142,20 @@ function Resolve-LinkTarget {
   if (-not [IO.Path]::IsPathRooted($destination)) {
     $destination = Join-Path ([IO.Path]::GetDirectoryName($Path)) $destination
   }
-  [IO.Path]::GetFullPath($destination)
+  ConvertTo-SlashPath ([IO.Path]::GetFullPath($destination))
 }
 
 # $Path with every link along it resolved, like realpath. The part from the first missing folder on is kept
-# as written.
+# as written. The root is / on Linux and a drive such as C:/ on Windows.
 function Resolve-PhysicalPath {
   [OutputType([string])]
   param([Parameter(Mandatory)][string]$Path, [int]$Depth = 0)
   if ($Depth -gt 40) { throw "Too many levels of symbolic links: $Path" }
-  $parts = [IO.Path]::GetFullPath($Path).Split('/', [StringSplitOptions]::RemoveEmptyEntries)
-  $current = ''
+  $fullPath = ConvertTo-SlashPath ([IO.Path]::GetFullPath($Path))
+  $root = ConvertTo-SlashPath ([IO.Path]::GetPathRoot($fullPath))
+  $parts = $fullPath.Substring($root.Length).Split('/', [StringSplitOptions]::RemoveEmptyEntries)
+  # Each step adds "/<part>", so the root goes in without its slash.
+  $current = $root.TrimEnd('/')
   for ($i = 0; $i -lt $parts.Count; $i++) {
     $next = "$current/$($parts[$i])"
     $target = Resolve-LinkTarget $next
@@ -134,7 +166,7 @@ function Resolve-PhysicalPath {
     }
     $current = $next
   }
-  if ($current) { $current } else { '/' }
+  if ($current.Length -gt $root.TrimEnd('/').Length) { $current } else { $root }
 }
 
 # Quotes a value for a bash command line run by Invoke-Step.
@@ -179,6 +211,6 @@ function Test-Command {
   [bool](Get-Command $Name -ErrorAction SilentlyContinue)
 }
 
-Export-ModuleMember -Function Get-HomeDir, Get-RepoDir, Get-StateDir, Resolve-TargetPath, Set-DryRun, Test-DryRun,
+Export-ModuleMember -Function ConvertTo-SlashPath, Get-PathComparison, Test-PathUnder, Get-HomeDir, Get-RepoDir, Get-StateDir, Resolve-TargetPath, Set-DryRun, Test-DryRun,
   Write-Status, Write-Ok, Write-Skip, Write-Warn, Write-Dry, Invoke-Step, Write-StopReason, Read-TextFile, Write-TextFile, Resolve-LinkTarget, Resolve-PhysicalPath,
   ConvertTo-ShellArgument, Start-SudoKeepAlive, Assert-Linux, Add-PathEntry, Test-Command

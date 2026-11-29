@@ -37,7 +37,7 @@ BeforeAll {
   }
 }
 
-Describe 'herdr integrations' {
+Describe 'herdr integrations' -Skip:(-not $IsLinux) {
   BeforeEach {
     $saved = @{ HOME = $env:HOME; PATH = $env:PATH; DOTFILES_REPO = $env:DOTFILES_REPO }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "setup-test-$([guid]::NewGuid())"
@@ -108,7 +108,7 @@ Describe 'herdr integrations' {
   }
 }
 
-Describe 'sshd for the Herdr app' {
+Describe 'sshd for the Herdr app' -Skip:(-not $IsLinux) {
   BeforeEach {
     $saved = @{ HOME = $env:HOME; PATH = $env:PATH; DOTFILES_REPO = $env:DOTFILES_REPO }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "setup-test-$([guid]::NewGuid())"
@@ -231,7 +231,7 @@ Describe 'sshd for the Herdr app' {
   }
 }
 
-Describe 'lingering for herdr-core' {
+Describe 'lingering for herdr-core' -Skip:(-not $IsLinux) {
   BeforeEach {
     $saved = @{ HOME = $env:HOME; PATH = $env:PATH }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "setup-test-$([guid]::NewGuid())"

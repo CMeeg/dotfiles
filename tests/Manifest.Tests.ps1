@@ -33,7 +33,7 @@ BeforeAll {
 Describe 'Get-ManagedFiles' {
   BeforeEach {
     $savedHome = $env:HOME
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid())
+    $tmp = (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid())).Replace('\', '/')
     New-Item -ItemType Directory -Path $tmp | Out-Null
     $env:HOME = "$tmp/home"
   }
@@ -44,7 +44,7 @@ Describe 'Get-ManagedFiles' {
   }
 
   It 'maps a file entry to its expanded target' {
-    $repo = New-TestRepo -Entries @(@{ source = 'bash/.bashrc'; linux = '~/.bashrc' }) -Files @{ 'bash/.bashrc' = 'x' }
+    $repo = New-TestRepo -Entries @(@{ source = 'bash/.bashrc'; linux = '~/.bashrc'; windows = '~/.bashrc' }) -Files @{ 'bash/.bashrc' = 'x' }
     $files = @(Get-ManagedFiles $repo)
     $files.Count | Should -Be 1
     $files[0].Source | Should -Be 'bash/.bashrc'
@@ -53,7 +53,7 @@ Describe 'Get-ManagedFiles' {
   }
 
   It 'expands a directory entry to its files' {
-    $repo = New-TestRepo -Entries @(@{ source = 'skills'; linux = '~/.skills' }) -Files @{
+    $repo = New-TestRepo -Entries @(@{ source = 'skills'; linux = '~/.skills'; windows = '~/.skills' }) -Files @{
       'skills/a/SKILL.md' = 'a'
       'skills/b/x.md' = 'b'
     }
@@ -65,7 +65,7 @@ Describe 'Get-ManagedFiles' {
   }
 
   It 'drops excluded and gitignored files' {
-    $repo = New-TestRepo -Entries @(@{ source = 'skills'; linux = '~/.skills'; exclude = @('synced/**') }) -GitIgnore 'skills/tmp.log' -Files @{
+    $repo = New-TestRepo -Entries @(@{ source = 'skills'; linux = '~/.skills'; windows = '~/.skills'; exclude = @('synced/**') }) -GitIgnore 'skills/tmp.log' -Files @{
       'skills/keep.md' = 'k'
       'skills/synced/s.md' = 's'
       'skills/tmp.log' = 'l'
@@ -74,11 +74,12 @@ Describe 'Get-ManagedFiles' {
   }
 
   It 'skips entries with no key for this OS' {
-    $repo = New-TestRepo -Entries @(@{ source = 'win.txt'; windows = '~/win.txt' }) -Files @{ 'win.txt' = 'w' }
+    $otherOs = if ($IsWindows) { 'linux' } else { 'windows' }
+    $repo = New-TestRepo -Entries @(@{ source = 'other.txt'; $otherOs = '~/other.txt' }) -Files @{ 'other.txt' = 'o' }
     @(Get-ManagedFiles $repo).Count | Should -Be 0
   }
 
-  It 'real manifest lists every dotfile in the tool folders' {
+  It 'real manifest lists every dotfile in the tool folders' -Skip:(-not $IsLinux) {
     $repo = Resolve-Path "$PSScriptRoot/.."
     $toolFiles = git -C $repo ls-files --cached --others --exclude-standard bash git starship superfile herdr opencode |
       Where-Object { (Test-Path -LiteralPath (Join-Path $repo $_)) -and (Split-Path $_ -Leaf) -ne 'README.md' }

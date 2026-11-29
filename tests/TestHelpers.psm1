@@ -13,10 +13,10 @@ $script:Fixture = $null
 $script:SeedManifest = @'
 {
   "entries": [
-    { "source": "plainrc", "linux": "~/.plainrc" },
-    { "source": "otherrc", "linux": "~/.otherrc" },
-    { "source": "cfg/app.json", "linux": "~/.config/app/app.json" },
-    { "source": "skills", "linux": "~/.skills", "exclude": ["synced/**"] }
+    { "source": "plainrc", "linux": "~/.plainrc", "windows": "~/.plainrc" },
+    { "source": "otherrc", "linux": "~/.otherrc", "windows": "~/.otherrc" },
+    { "source": "cfg/app.json", "linux": "~/.config/app/app.json", "windows": "~/.config/app/app.json" },
+    { "source": "skills", "linux": "~/.skills", "windows": "~/.skills", "exclude": ["synced/**"] }
   ]
 }
 
@@ -42,7 +42,8 @@ function Read-FixtureFile {
 }
 
 function New-SyncFixture {
-  $root = Join-Path ([IO.Path]::GetTempPath()) "sync-test-$([guid]::NewGuid())"
+  # Forward slashes, as sync writes paths in its output that way on every OS.
+  $root = (Join-Path ([IO.Path]::GetTempPath()) "sync-test-$([guid]::NewGuid())").Replace('\', '/')
   $fixture = [pscustomobject]@{
     Root = $root
     Home = "$root/home"

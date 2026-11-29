@@ -37,7 +37,7 @@ Describe 'GitKraken versions' {
   }
 }
 
-Describe 'Get-ToolBinDirectories' {
+Describe 'Get-ToolBinDirectories' -Skip:(-not $IsLinux) {
   It "covers every home folder the repo's .bashrc adds to PATH" {
     $savedHome = $env:HOME
     try {
@@ -55,7 +55,7 @@ Describe 'Get-ToolBinDirectories' {
   }
 }
 
-Describe 'fnm' {
+Describe 'fnm' -Skip:(-not $IsLinux) {
   BeforeEach {
     $savedPath = $env:PATH
     $bin = Join-Path ([IO.Path]::GetTempPath()) "tools-test-$([guid]::NewGuid())"

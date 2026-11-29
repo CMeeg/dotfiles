@@ -92,29 +92,29 @@ Changes existing behaviour, agreed in the spec (retire steps).
 
 Spec: placeholders and paths ("Home on Windows", "Paths inside the scripts use `/`"), sync on Windows ("State folder"), testing ("One suite on both OSes").
 
-**Files:** modify `lib/Common.psm1`, `lib/State.psm1`, `lib/Manifest.psm1`, `tests/TestHelpers.psm1`, `tests/Common.Tests.ps1`, `tests/Manifest.Tests.ps1`, `tests/Sync.Tests.ps1`.
+**Files:** modify `lib/Common.psm1`, `lib/State.psm1`, `lib/Sync.psm1`, `tests/TestHelpers.psm1`, `tests/Common.Tests.ps1`, `tests/Manifest.Tests.ps1`, `tests/Sync.Tests.ps1`, `tests/Setup.Tests.ps1`, `tests/Tools.Tests.ps1`, `AGENTS.md`; create `tests/State.Tests.ps1`. (`lib/Manifest.psm1` needed no change: its targets come from `Resolve-TargetPath`.)
 
 **Interfaces:**
 - Produces in `Common.psm1`:
-  - `ConvertTo-SlashPath([string]$Path) -> [string]`: `\` → `/`.
+  - `ConvertTo-SlashPath([string]$Path) -> [string]`: `\` → `/` on Windows; on Linux the path is returned as is, since `\` can be part of a file name there.
   - `Get-HomeDir`: `$env:HOME` if set, else `[Environment]::GetFolderPath('UserProfile')`, through `ConvertTo-SlashPath`.
   - `Get-StateDir`: `$env:DOTFILES_STATE`, else `%LOCALAPPDATA%/dotfiles` on Windows, else `~/.local/state/dotfiles`.
   - `Get-PathComparison -> [StringComparison]`: `OrdinalIgnoreCase` on Windows, `Ordinal` elsewhere.
-  - `Test-PathUnder([string]$Path, [string]$Directory) -> [bool]` and `Test-SamePath([string]$A, [string]$B) -> [bool]`, using it.
+  - `Test-PathUnder([string]$Path, [string]$Directory) -> [bool]`, using it. (`Test-SamePath` was dropped: nothing compares two single paths; the target sets use a comparer instead.)
   - `Resolve-PhysicalPath` accepting a drive-letter root (`C:/…`).
   - `Resolve-TargetPath` returning a `/` path.
 - `State.psm1` uses `Test-PathUnder` for `Get-HomeRelativePath`; sync's target sets use a comparer matching `Get-PathComparison`.
 
-- [ ] **Step 1:** Tests (both OSes unless marked):
+- [x] **Step 1:** Tests (both OSes unless marked):
   - `It 'Get-HomeDir falls back to the user profile folder when HOME is unset'` (Windows: equals `ConvertTo-SlashPath ([Environment]::GetFolderPath('UserProfile'))`).
   - `It 'Get-StateDir is under LOCALAPPDATA on Windows'` (Windows) / `…under ~/.local/state on Linux` (Linux).
   - `It 'Resolve-TargetPath expands %APPDATA% and returns forward slashes'` (Windows).
   - `It 'Resolve-PhysicalPath keeps a drive-letter path'` (Windows: `C:/Windows` → `C:/Windows`).
-  - `It 'Get-HomeRelativePath matches home in any case on Windows'` (Review Focus 1: target `C:/USERS/X/.gitconfig` with home `C:/Users/x` → `.gitconfig`).
-  - `TestHelpers.psm1`'s seed manifest gets a `windows` key per entry, the same `~/…` target.
+  - `It 'Get-HomeRelativePath matches home in any case on Windows'` (Review Focus 1: target `C:/USERS/X/.gitconfig` with home `C:/Users/x` → `.gitconfig`; in `tests/State.Tests.ps1`, through `Get-AppliedPath`, as `Get-HomeRelativePath` isn't exported).
+  - `TestHelpers.psm1`'s seed manifest gets a `windows` key per entry, the same `~/…` target, and the fixture's temp root uses forward slashes; the Manifest and Sync tests' own fixture entries get `windows` keys too.
   - Run on Windows: these fail, and most existing sync tests fail too (no `windows` keys before the fixture change, `/` vs `\`).
-- [ ] **Step 2:** Implement the interfaces above; normalise every path where it enters (`Get-HomeDir`, `Get-RepoDir`, `Resolve-TargetPath`, `GetFullPath` results, `Get-ChildItem` `FullName`s in `Get-AppliedTargets`, `Get-IgnoredTargets` and the managed-folder scan); replace `StartsWith(…, Ordinal)` and `[StringComparer]::Ordinal` sets for paths with the comparison helpers.
-- [ ] **Step 3:** Run the whole suite on Windows and on Linux: all pass (on Windows, tests needing bash fakes are skipped with `-Skip:(-not $IsLinux)` until their Windows counterparts exist).
+- [x] **Step 2:** Implement the interfaces above; normalise every path where it enters (`Get-HomeDir`, `Get-RepoDir`, `Resolve-TargetPath`, `GetFullPath` results, `Get-ChildItem` `FullName`s in `Get-AppliedTargets`, `Get-IgnoredTargets` and the managed-folder scan); replace `StartsWith(…, Ordinal)` and `[StringComparer]::Ordinal` sets for paths with the comparison helpers.
+- [x] **Step 3:** Run the whole suite on Windows and on Linux: all pass (on Windows, tests needing bash fakes are skipped with `-Skip:(-not $IsLinux)` until their Windows counterparts exist: the herdr, sshd and linger blocks, `fnm` and `Get-ToolBinDirectories`, the VS Code merge fake, the `Invoke-Step` and `Add-PathEntry` tests, the real-manifest test (Task 6 adds the Windows one) and the symlink test, as creating links on Windows needs Developer Mode).
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 4: Windows forms of the placeholders
