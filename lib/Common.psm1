@@ -102,8 +102,9 @@ function Invoke-Step {
   # The exit code is checked below, so a non-zero exit mustn't throw first and skip the warning.
   $PSNativeCommandUseErrorActionPreference = $false
   if ($IsWindows) {
-    # pwsh -Command exits with only 0 or 1 unless the command passes on the last native exit code itself.
-    & pwsh -NoProfile -Command "$Command; exit `$LASTEXITCODE"
+    # pwsh -Command exits with only 0 or 1 unless the command passes on the last native exit code itself. Stop
+    # makes a command that isn't found, or a cmdlet error, exit 1 instead of leaving the exit code at 0.
+    & pwsh -NoProfile -Command "`$ErrorActionPreference = 'Stop'; $Command; exit `$LASTEXITCODE"
   } else {
     # pipefail: a failed download in 'curl … | sh' must fail the step, not pass it
     & bash -o pipefail -c $Command

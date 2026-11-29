@@ -65,7 +65,12 @@ Describe 'Windows setup actions' -Skip:(-not $IsWindows) {
   }
 
   It "sets Windows PowerShell's policy and Explorer's options when they differ" {
-    Mock Get-WindowsPowerShellPolicy -ModuleName WindowsSettings { 'Restricted' }
+    # Restricted until Set-ExecutionPolicy has run, then RemoteSigned when it's read back.
+    $script:policyReads = 0
+    Mock Get-WindowsPowerShellPolicy -ModuleName WindowsSettings {
+      $script:policyReads++
+      if ($script:policyReads -eq 1) { 'Restricted' } else { 'RemoteSigned' }
+    }
     $registry[$Hidden] = 2
     $registry[$HideFileExt] = 1
     Invoke-Captured { Invoke-WindowsSetupActions } | Out-Null
@@ -74,6 +79,23 @@ Describe 'Windows setup actions' -Skip:(-not $IsWindows) {
     }
     $registry[$Hidden] | Should -Be 1
     $registry[$HideFileExt] | Should -Be 0
+  }
+
+  It "ignores Set-ExecutionPolicy's override error and reports the policy it reads back" {
+    Mock Get-WindowsPowerShellPolicy -ModuleName WindowsSettings { 'Restricted' }
+    $out = Invoke-Captured { Set-WindowsPowerShellPolicy }
+    Should -Invoke Invoke-Step -ModuleName WindowsSettings -Times 1 -Exactly -ParameterFilter {
+      $Command -like '*catch `[System.Security.SecurityException`]*'
+    }
+    $out | Should -Match "  ! Windows PowerShell's execution policy is still Restricted"
+    $out | Should -Not -Match '✓'
+  }
+
+  It "a policy preview prints the command only" {
+    Mock Get-WindowsPowerShellPolicy -ModuleName WindowsSettings { 'Restricted' }
+    Set-DryRun $true
+    Invoke-Captured { Set-WindowsPowerShellPolicy } | Should -Not -Match '  [✓!] '
+    Should -Invoke Get-WindowsPowerShellPolicy -ModuleName WindowsSettings -Times 1 -Exactly
   }
 
   It 'sets long paths and Developer Mode in one elevated call' {

@@ -68,7 +68,9 @@ function Update-WingetPackages {
       Write-Skip "$($package.Id) is not installed — skipping"
       continue
     }
-    $code = Invoke-NativeCommand 'winget' (@('upgrade', '--id', $package.Id) + $script:QuietArguments)
+    # The install arguments too: an upgrade without --installer-type picks the default installer, and winget
+    # refuses one of a different type from the installed version's.
+    $code = Invoke-NativeCommand 'winget' (@('upgrade', '--id', $package.Id) + $script:QuietArguments + $package.Arguments)
     if ($code -eq 0) {
       Write-Ok "$($package.Id) updated"
     } elseif ($code -eq $script:NoApplicableUpdate) {

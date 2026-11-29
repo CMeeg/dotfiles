@@ -52,8 +52,18 @@ function Set-WindowsPowerShellPolicy {
     Write-Skip "Windows PowerShell's execution policy is already RemoteSigned"
     return
   }
-  Invoke-Step "powershell.exe -NoProfile -Command 'Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force'"
-  Write-Ok "Windows PowerShell's execution policy set to RemoteSigned"
+  # A process-scope policy, such as the Bypass that bootstrap.ps1 is run with and its child processes inherit,
+  # makes Set-ExecutionPolicy save the setting and then report it as overridden, so that error is ignored and
+  # the setting is read back instead.
+  Invoke-Step ("powershell.exe -NoProfile -Command 'try { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned " +
+    "-Force -ErrorAction Stop } catch [System.Security.SecurityException] { }'")
+  if (Test-DryRun) { return }
+  $policy = Get-WindowsPowerShellPolicy
+  if ($policy -eq 'RemoteSigned') {
+    Write-Ok "Windows PowerShell's execution policy set to RemoteSigned"
+  } else {
+    Write-Warn "Windows PowerShell's execution policy is still $policy — set it with: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned"
+  }
 }
 
 function Set-ExplorerOptions {

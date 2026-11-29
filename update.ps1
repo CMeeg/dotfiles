@@ -112,7 +112,7 @@ function Update-UvPython {
     Write-Skip 'uv is not installed — skipping'
     return
   }
-  Invoke-Step 'uv python install --default'
+  Invoke-Step 'uv python install --default --preview-features python-install-default'
   Invoke-Step 'uv python upgrade'
   Write-Ok 'Python is up to date'
 }

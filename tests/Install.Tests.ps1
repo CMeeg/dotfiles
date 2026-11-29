@@ -35,7 +35,7 @@ Describe 'install.ps1 and update.ps1 on Linux' -Skip:(-not $IsLinux) {
     $output = & pwsh -NoProfile -File "$PSScriptRoot/../install.ps1" -WhatIf 2>&1 | Out-String
     $LASTEXITCODE | Should -Be 0 -Because $output
     $output | Should -Match ([regex]::Escape('~ curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh'))
-    $output | Should -Match ([regex]::Escape('~ uv python install --default'))
+    $output | Should -Match ([regex]::Escape('~ uv python install --default --preview-features python-install-default'))
     $output | Should -Match ([regex]::Escape('~ curl -fsSL https://get.pnpm.io/install.sh | env PNPM_NO_MODIFY_PATH=1 sh -'))
   }
 
@@ -43,7 +43,7 @@ Describe 'install.ps1 and update.ps1 on Linux' -Skip:(-not $IsLinux) {
     $output = & pwsh -NoProfile -File "$PSScriptRoot/../update.ps1" -WhatIf 2>&1 | Out-String
     $LASTEXITCODE | Should -Be 0 -Because $output
     $output | Should -Match '~ uv self update'
-    $output | Should -Match '~ uv python install --default'
+    $output | Should -Match '~ uv python install --default --preview-features python-install-default'
     $output | Should -Match '~ uv python upgrade'
     $output | Should -Match '~ pnpm self-update'
   }

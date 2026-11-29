@@ -156,7 +156,7 @@ Tailscale runs on Windows, and forwards to WSL's SSH server and to the dev proxy
 
 * Install [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs and updates Python the same way on Linux and Windows
   * `curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh` - installs to `~/.local/bin` (`UV_NO_MODIFY_PATH=1` because `bash/.bashrc` already adds that folder to `PATH`)
-  * `uv python install --default` - the latest Python, with `python` and `python3` in `~/.local/bin`, ahead of apt's `/usr/bin/python3` on `PATH` (uv calls `--default` experimental)
+  * `uv python install --default` - the latest Python, with `python` and `python3` in `~/.local/bin`, ahead of apt's `/usr/bin/python3` on `PATH` (uv calls `--default` experimental; `--preview-features python-install-default` turns its warning off)
   * apt's `python3` and `python-is-python3` (in the system packages above) stay for Debian's own tools
 * Update: `uv self update`, then `uv python upgrade` (latest patch of each installed version)
 

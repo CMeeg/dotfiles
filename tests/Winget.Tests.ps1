@@ -95,6 +95,14 @@ Describe 'winget packages' -Skip:(-not $IsWindows) {
     $out | Should -Not -Match '!'
   }
 
+  It "passes a package's install arguments to winget upgrade too" {
+    $env:FAKE_WINGET_INSTALLED = 'Microsoft.PowerShell'
+    $powershell = @(Get-WindowsPackages | Where-Object Id -eq 'Microsoft.PowerShell')
+    $powershell.Count | Should -Be 1
+    Invoke-Captured { Update-WingetPackages $powershell } | Out-Null
+    Get-WingetCalls | Should -Contain 'upgrade --id Microsoft.PowerShell --exact --source winget --accept-package-agreements --accept-source-agreements --silent --installer-type wix'
+  }
+
   It 'a failed upgrade warns with the id' {
     $env:FAKE_WINGET_INSTALLED = 'Git.Git'
     $env:FAKE_WINGET_EXIT = 'upgrade Git.Git=5'

@@ -125,6 +125,13 @@ Describe 'Common' {
     $failure.Exception.Message | Should -Match ([regex]::Escape('Command failed (exit code 3)'))
   }
 
+  It "Invoke-Step fails with StepFailed when the command isn't found" -Skip:(-not $IsWindows) {
+    $failure = $null
+    try { Invoke-Step 'no-such-command-for-dotfiles-tests --version' 6>$null } catch { $failure = $_ }
+    $failure.FullyQualifiedErrorId | Should -BeLike 'StepFailed*'
+    $failure.Exception.Message | Should -Match ([regex]::Escape('Command failed (exit code 1)'))
+  }
+
   It 'Invoke-Step never runs bash on Windows' -Skip:(-not $IsWindows) {
     $savedPath = $env:PATH
     try {
