@@ -143,16 +143,16 @@ Spec: sync on Windows ("Line endings").
 
 **Files:** modify `lib/Sync.psm1`, `tests/Sync.Tests.ps1`.
 
-**Interfaces:** Produces `ConvertTo-LfText([AllowEmptyString()][string]$Text) -> [string]` (`\r\n` → `\n`) in `Sync.psm1`, applied to the live text where sync reads it (comparison, merge input, local-change report, copy-back, ignore hash). The repo text and what sync writes are unchanged.
+**Interfaces:** Produces `ConvertTo-LfText($Text) -> [string]` (untyped, so a missing file's `$null` stays `$null`) (`\r\n` → `\n`) in `Sync.psm1`, applied to the live text where sync reads it (comparison, merge input, local-change report, copy-back, ignore hash). The repo text and what sync writes are unchanged.
 
-- [ ] **Step 1:** Tests (both OSes):
+- [x] **Step 1:** Tests (both OSes):
   - `It 'a live file that differs only by CRLF is not a local change'` (live `"a`r`nb`r`n"`, repo `"a`nb`n"`, base the repo text → action `None`, nothing written, summary has 0 local changes).
   - `It 'a CRLF live file with a real change reports only that change and copies back as LF'`.
   - `It 'a live file with mixed line endings is compared as LF'` (Review Focus 2).
   - `It 'merging a CRLF live file writes an LF result'`.
   - Run: they fail.
-- [ ] **Step 2:** Implement: `$live = ConvertTo-LfText (Read-TextFile $target)` wherever `Invoke-Sync` and `Update-CommittedBases` read a live file, and for new files under managed folders.
-- [ ] **Step 3:** Both suites pass; the byte-exact unicode tests still pass.
+- [x] **Step 2:** Implement: `$live = ConvertTo-LfText (Read-TextFile $target)` wherever `Invoke-Sync` and `Update-CommittedBases` read a live file, and for new files under managed folders.
+- [x] **Step 3:** Both suites pass; the byte-exact unicode tests still pass.
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 6: Windows manifest entries and config content

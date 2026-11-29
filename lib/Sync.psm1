@@ -7,6 +7,17 @@ Import-Module "$PSScriptRoot/State.psm1"
 Import-Module "$PSScriptRoot/Json.psm1"
 
 # Ordinal: a change of case, or of Unicode form, is a change.
+# A live file's text with CRLF line endings read as LF. Programs on Windows may write CRLF while the repo
+# stays LF, and a file that differs only by line endings isn't a change. The repo text and what sync writes
+# are left as they are.
+function ConvertTo-LfText {
+  [OutputType([string])]
+  # Untyped, so a missing file's $null stays $null rather than becoming ''.
+  param($Text)
+  if ($null -eq $Text) { return $null }
+  $Text.Replace("`r`n", "`n")
+}
+
 function Test-SameText {
   param($A, $B)
   [string]::Equals($A, $B, [StringComparison]::Ordinal)
@@ -72,7 +83,7 @@ function Update-CommittedBases {
     $repoText = Read-TextFile (Join-Path $repoDir $file.Source)
     if ($null -eq $repoText) { continue }
     $repo = Expand-Placeholders $repoText $homeDir $repoDir
-    if (Test-RecordCommittedBase $repoDir $file.Source $repo (Read-Applied $file.Target) (Read-TextFile $file.Target)) {
+    if (Test-RecordCommittedBase $repoDir $file.Source $repo (Read-Applied $file.Target) (ConvertTo-LfText (Read-TextFile $file.Target))) {
       Write-Applied $file.Target $repo
     }
   }
@@ -384,7 +395,7 @@ function Invoke-Sync {
     $target = $file.Target
     $repo = Expand-Placeholders $repoText $homeDir $repoDir
     $base = Read-Applied $target
-    $live = Read-TextFile $target
+    $live = ConvertTo-LfText (Read-TextFile $target)
 
     $committed = Test-RecordCommittedBase $repoDir $file.Source $repo $base $live
     switch (Get-SyncAction -Repo $repo -Base $base -Live $live -InRepo $true -RepoCommitted $committed) {
@@ -419,7 +430,7 @@ function Invoke-Sync {
           Add-MergedLocalChange $localFiles $result $file.Source $target $repo $merge.Content
         } elseif (Resolve-Conflict -Target $target -Base $base -Repo $repo -Merged $merge.Content -NoPrompt:$NoPrompt) {
           $result.Merged.Add($target)
-          Add-MergedLocalChange $localFiles $result $file.Source $target $repo (Read-TextFile $target)
+          Add-MergedLocalChange $localFiles $result $file.Source $target $repo (ConvertTo-LfText (Read-TextFile $target))
         } else {
           $result.Conflicts.Add($target)
         }
@@ -441,7 +452,7 @@ function Invoke-Sync {
           $merge = Invoke-ThreeWayMerge -Live $live -Base '' -Repo $repo -Target $target
           if (Resolve-Conflict -Target $target -Base '' -Repo $repo -Merged $merge.Content -NoPrompt:$NoPrompt) {
             $result.Merged.Add($target)
-            Add-MergedLocalChange $localFiles $result $file.Source $target $repo (Read-TextFile $target)
+            Add-MergedLocalChange $localFiles $result $file.Source $target $repo (ConvertTo-LfText (Read-TextFile $target))
           } else {
             $result.Conflicts.Add($target)
           }
@@ -454,7 +465,7 @@ function Invoke-Sync {
   foreach ($target in Get-AppliedTargets) {
     if ($managedTargets.Contains($target)) { continue }
     $base = Read-Applied $target
-    $live = Read-TextFile $target
+    $live = ConvertTo-LfText (Read-TextFile $target)
     switch (Get-SyncAction -Repo $null -Base $base -Live $live -InRepo $false) {
       'DeleteLive' {
         if (Test-DryRun) {
@@ -489,7 +500,7 @@ function Invoke-Sync {
       $relative = $target.Substring($root.Length + 1)
       if (Test-ExcludedPath $relative $directory.Exclude) { continue }
       $source = "$($directory.Source.TrimEnd('/'))/$relative"
-      $localFiles.Add([pscustomobject]@{ Target = $target; Source = $source; Repo = $null; Live = Read-TextFile $target })
+      $localFiles.Add([pscustomobject]@{ Target = $target; Source = $source; Repo = $null; Live = ConvertTo-LfText (Read-TextFile $target) })
       $result.NewLocalFiles.Add($target)
     }
   }

@@ -607,3 +607,59 @@ Describe 'ignoring a local change' {
     $out | Should -Not -Match 'Ignoring this'
   }
 }
+
+Describe 'line endings' {
+  BeforeEach {
+    $f = New-SyncFixture
+    $h = $f.Home
+    $r = $f.Repo
+  }
+
+  AfterEach {
+    Remove-SyncFixture
+  }
+
+  It 'a live file that differs only by CRLF is not a local change' {
+    Set-Upstream 'plainrc' "a`nb`n"
+    Invoke-SyncScript '-NoPrompt' | Out-Null
+    Write-FixtureFile "$h/.plainrc" "a`r`nb`r`n"
+    $result = Invoke-TestSync
+    $result.ExitCode | Should -Be 0 -Because $result.Output
+    Read-FixtureFile "$h/.plainrc" | Should -BeExactly "a`r`nb`r`n"
+    $result.Output | Should -Not -CMatch 'Local change:'
+    $result.Output | Should -Match ' 0 local changes'
+  }
+
+  It 'a CRLF live file with a real change reports only that change and copies back as LF' {
+    Set-Upstream 'plainrc' "a`nb`n"
+    Invoke-SyncScript '-NoPrompt' | Out-Null
+    Write-FixtureFile "$h/.plainrc" "a`r`nB`r`n"
+    $result = Invoke-SyncScript '-NoPull', '-CopyBack'
+    $result.ExitCode | Should -Be 0 -Because $result.Output
+    $diff = $result.Output -replace "`e\[[0-9;]*m", ''
+    $diff | Should -CMatch '(?m)^\+B\r?$'
+    $diff | Should -Not -CMatch '(?m)^[-+]a'
+    Read-FixtureFile "$r/plainrc" | Should -BeExactly "a`nB`n"
+  }
+
+  It 'a live file with mixed line endings is compared as LF' {
+    Set-Upstream 'plainrc' "a`nb`n"
+    Invoke-SyncScript '-NoPrompt' | Out-Null
+    Write-FixtureFile "$h/.plainrc" "a`r`nb`n"
+    $result = Invoke-TestSync
+    $result.ExitCode | Should -Be 0 -Because $result.Output
+    $result.Output | Should -Not -CMatch 'Local change:'
+    $result.Output | Should -Match ' 0 local changes'
+  }
+
+  It 'merging a CRLF live file writes an LF result' {
+    Set-Upstream 'plainrc' "1`n2`n3`n4`n5`n"
+    Invoke-SyncScript '-NoPrompt' | Out-Null
+    Write-FixtureFile "$h/.plainrc" "1 local`r`n2`r`n3`r`n4`r`n5`r`n"
+    Set-Upstream 'plainrc' "1`n2`n3`n4`n5 upstream`n"
+    $result = Invoke-SyncScript '-NoPrompt'
+    $result.ExitCode | Should -Be 0 -Because $result.Output
+    $result.Output | Should -Match 'Merged .*/\.plainrc'
+    Read-FixtureFile "$h/.plainrc" | Should -BeExactly "1 local`n2`n3`n4`n5 upstream`n"
+  }
+}
