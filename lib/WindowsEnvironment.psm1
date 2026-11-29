@@ -52,6 +52,34 @@ function Set-UserEnvironmentVariable {
   Set-EnvironmentVariableIn $Name $Value 'User'
 }
 
+# The user's Path as stored, with %VAR% entries unexpanded (Get-PersistedEnvironmentVariable expands them), or
+# $null when the user has none.
+function Get-UserPath {
+  [OutputType([string])]
+  param()
+  $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+  if (-not $key) { return $null }
+  try { $key.GetValue('Path', $null, 'DoNotExpandEnvironmentNames') } finally { $key.Dispose() }
+}
+
+# Writes the user's Path back with its registry kind kept, so %VAR% entries stay variables (.NET would write a
+# plain string). Running programs keep their copy; a new sign-in picks up the change. Does nothing in dry-run but
+# print what it would do.
+function Set-UserPath {
+  param([Parameter(Mandatory)][AllowEmptyString()][string]$Value)
+  if (Test-DryRun) {
+    Write-Dry "Set the user Path to $Value"
+    return
+  }
+  $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+  try {
+    $kind = if ($key.GetValueNames() -contains 'Path') { $key.GetValueKind('Path') } else { 'ExpandString' }
+    $key.SetValue('Path', $Value, $kind)
+  } finally {
+    $key.Dispose()
+  }
+}
+
 # Rebuilds this process's PATH from the machine and user PATH, as a new terminal would get it, so tools an
 # installer just put on PATH are found without opening one. Folders only this process has (put first by the
 # scripts or by tests) stay first.
@@ -73,4 +101,4 @@ function Update-ProcessPath {
 }
 
 Export-ModuleMember -Function Get-RegistryValue, Set-RegistryValue, Get-PersistedEnvironmentVariable, Set-UserEnvironmentVariable,
-  Update-ProcessPath
+  Get-UserPath, Set-UserPath, Update-ProcessPath

@@ -53,7 +53,7 @@ Describe 'Windows environment' -Skip:(-not $IsWindows) {
     }
   }
 
-  It 'Set-UserEnvironmentVariable and Set-RegistryValue change nothing in dry-run' {
+  It 'Set-UserEnvironmentVariable, Set-RegistryValue and Set-UserPath change nothing in dry-run' {
     Set-DryRun $true
     $out = & {
       Set-UserEnvironmentVariable 'DOTFILES_TEST_VARIABLE' 'x'
@@ -61,6 +61,11 @@ Describe 'Windows environment' -Skip:(-not $IsWindows) {
     } 6>&1 | Out-String
     $out | Should -Match '  ~ Set the user variable DOTFILES_TEST_VARIABLE'
     $out | Should -Match ([regex]::Escape('  ~ Set HKCU:\Software\DotfilesTest\Value to 1'))
+
+    $before = Get-UserPath
+    $out = Set-UserPath 'C:\dotfiles-test' 6>&1 | Out-String
+    $out | Should -Match ([regex]::Escape('  ~ Set the user Path to C:\dotfiles-test'))
+    Get-UserPath | Should -BeExactly $before
     Test-Path 'HKCU:\Software\DotfilesTest' | Should -BeFalse
   }
 }

@@ -303,22 +303,23 @@ Spec: Windows settings as setup actions; admin prompts; per-machine values; Herd
 
 Spec: retire steps (Windows steps).
 
-**Files:** modify `lib/Retire.psm1`, `tests/Retire.Tests.ps1`.
+**Files:** modify `lib/Retire.psm1`, `tests/Retire.Tests.ps1`, `lib/WindowsEnvironment.psm1` and `tests/WindowsEnvironment.Tests.ps1` (`Get-UserPath`/`Set-UserPath`: the user `Path` read and written as stored, so its `%VAR%` entries stay variables; .NET's user-scope read expands them and its write stores a plain string).
 
 **Interfaces:** `Get-RetireSteps` on Windows returns `Invoke-RetireAspireScriptInstall` and `Invoke-RetireHerdrInstallerVariables`.
-- `Invoke-RetireAspireScriptInstall`: when `~/.aspire/bin` exists and `Microsoft.Aspire` is installed with winget (`Test-WingetInstalled`), delete the folder and remove its entry from the user `Path`. When winget's Aspire isn't installed yet, skip with `- Aspire's script install stays until winget's Aspire is installed`.
+- `Invoke-RetireAspireScriptInstall`: when `~/.aspire/bin` exists and `Microsoft.Aspire` is installed with winget (`Test-WingetInstalled`), delete that folder (the rest of `~/.aspire` stays) and remove its entry from the user `Path` through `Get-UserPath`/`Set-UserPath`. Running programs keep the old `Path` until the next sign-in, which is harmless for a folder that no longer exists. When winget's Aspire isn't installed yet, skip with `- Aspire's script install stays until winget's Aspire is installed`.
 - `Invoke-RetireHerdrInstallerVariables`: remove `HC_INSTALLING` and `HERDR_INSTALLING` from the user environment when set.
+- Both print their own `~` lines in dry-run and call no `Set-` wrapper then.
 - The retire steps run before tools, so on a machine's first Windows install the Aspire step skips, and the next `update.ps1` removes the script copy.
 
-- [ ] **Step 1:** Tests (mocked wrappers, fake `winget`):
+- [x] **Step 1:** Tests (mocked wrappers, fake `winget`):
   - `It 'removes the Aspire script install and its PATH entry once winget's Aspire is installed'`.
   - `It 'keeps the Aspire script install while winget's Aspire is missing'`.
   - `It 'removes the herdr installer variables with NullString, not an empty string'`.
   - `It 'prints one skip line per step when there is nothing to remove'`.
   - `It '-WhatIf removes nothing'`.
   - Run: they fail.
-- [ ] **Step 2:** Implement.
-- [ ] **Step 3:** Both suites pass.
+- [x] **Step 2:** Implement.
+- [x] **Step 3:** Both suites pass.
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 12: `bootstrap.ps1`
