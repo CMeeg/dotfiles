@@ -297,3 +297,29 @@ Describe 'lingering for herdr-core' -Skip:(-not $IsLinux) {
     $out | Should -Match "  ~ sudo loginctl enable-linger -- '$([regex]::Escape($user))'"
   }
 }
+
+Describe 'herdr integrations on Windows' -Skip:(-not $IsWindows) {
+  BeforeEach {
+    $saved = @{}
+    foreach ($name in 'HOME', 'PATH', 'FAKE_TOOLS_LOG', 'FAKE_HERDR_OUTPUT') { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
+    $tmp = (Join-Path ([IO.Path]::GetTempPath()) "setup-test-$([guid]::NewGuid())").Replace('\', '/')
+    $h = "$tmp/home"
+    New-Item -ItemType Directory -Path $h | Out-Null
+    $env:HOME = $h
+    $env:PATH = "$PSScriptRoot/fakes/windows;$env:PATH"
+    $env:FAKE_TOOLS_LOG = "$tmp/tools.log"
+    Set-DryRun $false
+  }
+
+  AfterEach {
+    foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
+    Remove-Item -Recurse -Force $tmp
+  }
+
+  It 'uses the PowerShell hook as the herdr marker on Windows' {
+    $env:FAKE_HERDR_OUTPUT = "claude: current (v11) ($h/.claude/hooks/herdr-agent-state.ps1)"
+    Write-FixtureFile "$h/.claude/settings.json" '{"hooks":{"SessionStart":[{"hooks":[{"command":"pwsh -File C:/x/.claude/hooks/herdr-agent-state.ps1 session"}]}]}}'
+    Invoke-Captured { Invoke-HerdrIntegration claude } | Out-Null
+    @(Get-Content -LiteralPath $env:FAKE_TOOLS_LOG) | Should -Not -Contain 'herdr integration install claude'
+  }
+}

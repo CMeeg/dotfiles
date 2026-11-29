@@ -3,15 +3,16 @@ $ErrorActionPreference = 'Stop'
 
 Import-Module "$PSScriptRoot/Common.psm1"
 Import-Module "$PSScriptRoot/Tools.psm1"
+Import-Module "$PSScriptRoot/WindowsSettings.psm1"
 
 # Setup actions: configuration that tools write themselves, run after sync by install.ps1 and update.ps1.
 # Each one is idempotent.
 
 # The live config file each agent's herdr integration writes to, and the text that shows it's there.
 # herdr's own status only checks its plugin files, so a config that lost its entry (e.g. replaced by
-# sync) still reports "current".
+# sync) still reports "current". herdr's Claude Code hook is a PowerShell script on Windows.
 $script:HerdrAgentConfig = @{
-  claude = @{ Path = '.claude/settings.json'; Marker = 'herdr-agent-state.sh' }
+  claude = @{ Path = '.claude/settings.json'; Marker = $(if ($IsWindows) { 'herdr-agent-state.ps1' } else { 'herdr-agent-state.sh' }) }
   opencode = @{ Path = '.config/opencode/cli.json'; Marker = 'herdr-opencode' }
 }
 
@@ -160,8 +161,11 @@ function Invoke-UserLinger {
 
 function Invoke-SetupActions {
   Write-Status 'Running setup actions...'
-  # The actions below are Linux ones.
-  if ($IsWindows) { return }
+  if ($IsWindows) {
+    Invoke-WindowsSetupActions
+    Invoke-HerdrIntegration claude
+    return
+  }
   Invoke-HerdrIntegration claude
   Invoke-HerdrIntegration opencode
   Invoke-WslSshd

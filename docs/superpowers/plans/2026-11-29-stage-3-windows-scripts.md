@@ -274,29 +274,29 @@ Spec: Windows settings as setup actions; admin prompts; per-machine values; Herd
 
 **Interfaces:**
 - Consumes: Task 8's `WindowsEnvironment.psm1` wrappers.
-- In `WindowsSettings.psm1`: `Invoke-Elevated([string[]]$Commands) -> [bool]` (`Start-Process pwsh -Verb RunAs -Wait -PassThru` with one `-Command`; false when declined or when its exit code isn't 0), mocked in tests.
+- In `WindowsSettings.psm1`: `Invoke-Elevated([string[]]$Commands) -> [bool]` (`Start-Process pwsh -Verb RunAs -Wait -PassThru` with the commands joined into one `-EncodedCommand`, so no quoting is lost, and `$ErrorActionPreference = 'Stop'`; false when declined or when its exit code isn't 0), mocked in tests. `Get-WindowsPowerShellPolicy` wraps the read of Windows PowerShell's policy, so tests mock it.
 - `Invoke-WindowsSetupActions`, which runs, in order:
   - `Set-WindowsPowerShellPolicy` (`CurrentUser` `RemoteSigned` through `powershell.exe`).
   - `Set-ExplorerOptions` (`HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced`: `Hidden` = 1, `HideFileExt` = 0).
   - `Set-ProjectsDirectory` (when unset, sets `PROJECTS_DIR` to the expanded Windows path of `%USERPROFILE%\Projects`, e.g. `C:\Users\<user>\Projects`, saying so; creates the folder it names).
   - `Set-AdminSettings` (checks `HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem` `LongPathsEnabled` and `HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock` `AllowDevelopmentWithoutDevLicense`, sets the ones not 1 in one `Invoke-Elevated`, then reads both again: `✓` for each now 1, `!` naming each still off).
   - `New-WslSshKey` (`ssh-keygen -t ed25519 -N '' -C windows-to-wsl-herdr -f ~/.ssh/id_ed25519_wsl` when missing).
-  - `Invoke-HerdrIntegration claude`.
-- `Setup.psm1`: the Windows list from Task 7 gets these; the herdr Claude marker is `herdr-agent-state.ps1` on Windows and `herdr-agent-state.sh` on Linux.
+- `Setup.psm1`: `Invoke-SetupActions` on Windows runs `Invoke-WindowsSetupActions`, then `Invoke-HerdrIntegration claude` (called from `Setup.psm1`, where it lives, so the two modules don't import each other); the herdr Claude marker is `herdr-agent-state.ps1` on Windows and `herdr-agent-state.sh` on Linux. The Windows actions print their lines under the shared `• Running setup actions...` heading, as the Linux ones do.
 
-- [ ] **Step 1:** Tests (Windows, all with mocked wrappers):
+- [x] **Step 1:** Tests (Windows, all with mocked wrappers):
   - `It 'sets nothing and asks for no elevation when every setting is already right'`.
   - `It 'sets long paths and Developer Mode in one elevated call'` (one `Invoke-Elevated` call with both commands).
   - `It 'warns and carries on when elevation is declined'`.
   - `It 'reports a setting the elevated call didn't change as still off'` (the second read returns 0).
   - `It 'sets PROJECTS_DIR to the default only when unset and creates that folder'`.
-  - `It 'keeps an existing PROJECTS_DIR such as D:/Projects'`.
+  - `It 'keeps an existing PROJECTS_DIR such as D:\Projects and creates the folder it names'`, and `It "warns when the PROJECTS_DIR folder can't be created"`.
+  - `It "sets Windows PowerShell's policy and Explorer's options when they differ"`.
   - `It 'creates the WSL key only when it is missing'`.
-  - `It 'uses the PowerShell hook as the herdr marker on Windows'`.
+  - `It 'uses the PowerShell hook as the herdr marker on Windows'` (in `tests/Setup.Tests.ps1`, with the Windows fakes).
   - `It '-WhatIf prints the elevated commands and calls nothing'`.
   - Run: they fail.
-- [ ] **Step 2:** Implement and call `Invoke-SetupActions` after sync on Windows.
-- [ ] **Step 3:** Both suites pass.
+- [x] **Step 2:** Implement and call `Invoke-SetupActions` after sync on Windows.
+- [x] **Step 3:** Both suites pass.
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 11: Windows retire steps
