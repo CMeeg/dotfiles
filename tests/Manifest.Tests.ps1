@@ -78,11 +78,11 @@ Describe 'Get-ManagedFiles' {
     @(Get-ManagedFiles $repo).Count | Should -Be 0
   }
 
-  It 'real manifest covers every stow package file' {
+  It 'real manifest lists every dotfile in the tool folders' {
     $repo = Resolve-Path "$PSScriptRoot/.."
-    $expected = git -C $repo ls-files bash git starship superfile herdr opencode claude |
-      Where-Object { (Test-Path -LiteralPath (Join-Path $repo $_)) -and (Split-Path $_ -Leaf) -ne 'README.md' -and $_ -notlike 'claude/.claude/local-plugins/*' } |
-      Sort-Object
+    $toolFiles = git -C $repo ls-files --cached --others --exclude-standard bash git starship superfile herdr opencode |
+      Where-Object { (Test-Path -LiteralPath (Join-Path $repo $_)) -and (Split-Path $_ -Leaf) -ne 'README.md' }
+    $expected = @($toolFiles) + 'claude/settings.json', 'claude/CLAUDE.md' | Sort-Object
     @(Get-ManagedFiles $repo).Source | Sort-Object | Should -Be $expected
   }
 }

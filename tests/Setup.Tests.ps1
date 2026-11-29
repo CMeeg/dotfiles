@@ -76,9 +76,9 @@ Describe 'herdr integrations' {
   It "skips while the agent's config is still a stow link into the repo" {
     New-FakeHerdr "claude: current (v11) ($h/.claude/hooks/herdr-agent-state.sh)`n"
     $env:DOTFILES_REPO = "$tmp/repo"
-    Write-FixtureFile "$tmp/repo/claude/.claude/settings.json" '{"permissions":{}}'
+    Write-FixtureFile "$tmp/repo/claude/settings.json" '{"permissions":{}}'
     New-Item -ItemType Directory -Path "$h/.claude" | Out-Null
-    New-Item -ItemType SymbolicLink -Path "$h/.claude/settings.json" -Target "$tmp/repo/claude/.claude/settings.json" | Out-Null
+    New-Item -ItemType SymbolicLink -Path "$h/.claude/settings.json" -Target "$tmp/repo/claude/settings.json" | Out-Null
     $out = Invoke-Captured { Invoke-HerdrIntegration claude }
     Get-Calls | Should -Not -Contain 'herdr integration install claude'
     $out | Should -Match '  - .*retire\.ps1'

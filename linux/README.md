@@ -71,7 +71,7 @@ pwsh ./sync.ps1 -WhatIf    # preview
 
 Machines set up before the repo moved to `sync.ps1` have their dotfiles linked into the repo by GNU Stow. To move one over:
 
-* Commit and push any dotfile changes you want to keep, but discard entries tools added for this machine (GitKraken's marketplace and plugin entries and herdr's hook in `claude/.claude/settings.json`). The tools add them back: GitKraken on its own, herdr through the installer's setup actions.
+* Commit and push any dotfile changes you want to keep, but discard entries tools added for this machine (GitKraken's marketplace and plugin entries and herdr's hook in `claude/settings.json`). The tools add them back: GitKraken on its own, herdr through the installer's setup actions.
 * `cd ~/.dotfiles && git pull --autostash`
 * `./bootstrap.sh`
 
@@ -239,9 +239,9 @@ Tailscale runs on Windows, and forwards to WSL's SSH server and to the dev proxy
 * Update OpenCode
   * `opencode upgrade`
 * Update Superpowers
-  * opencode caches the plugin, so an update may not show up after a restart — clear opencode's package cache or reinstall the plugin (see `opencode/.config/opencode/README.md`)
+  * opencode caches the plugin, so an update may not show up after a restart — clear opencode's package cache or reinstall the plugin (see `opencode/README.md`)
 * One-time OpenCode v1 → v2 migration
-  * See `opencode/.config/opencode/README.md` in this repo
+  * See `opencode/README.md` in this repo
 * Update Claude Code
   * `claude update`
 * Sync dotfiles

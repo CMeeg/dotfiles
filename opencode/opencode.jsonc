@@ -1,0 +1,31 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "superpowers@git+https://github.com/obra/superpowers.git"
+  ],
+  "skills": [
+    "@DOTFILES@/claude/local-plugins/workflow/skills",
+    "@DOTFILES@/claude/local-plugins/writing/skills",
+    "@DOTFILES@/claude/local-plugins/engineering/skills",
+    "@DOTFILES@/claude/local-plugins/typescript/skills",
+    "@DOTFILES@/claude/local-plugins/aspire/skills",
+    "@DOTFILES@/claude/local-plugins/nextjs/skills",
+    "@DOTFILES@/claude/local-plugins/herdr/skills",
+    "@DOTFILES@/claude/local-plugins/dev-proxy/skills"
+  ],
+  "mcp": {
+    "servers": {
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "pnpx",
+          "chrome-devtools-mcp@latest"
+        ]
+      },
+      "microsoft-learn": {
+        "type": "remote",
+        "url": "https://learn.microsoft.com/api/mcp"
+      }
+    }
+  }
+}

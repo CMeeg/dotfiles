@@ -69,7 +69,7 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
 * Install [Starship](https://starship.rs/)
   * `winget install --id Starship.Starship`
 * Copy Starship config
-  * `starship/.config/starship.toml` -> `%USERPROFILE%\.config\starship.toml`
+  * `starship/starship.toml` -> `%USERPROFILE%\.config\starship.toml`
 
 ### node, python and other runtimes
 
@@ -151,7 +151,7 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * `powershell -ExecutionPolicy Bypass -c "irm https://herdr.dev/install.ps1 | iex"`
   * If endpoint security blocks that, run in Command Prompt: `curl.exe -fsSLo install.cmd https://herdr.dev/install.cmd && install.cmd && del install.cmd`
 * Copy herdr config
-  * `herdr/.config/herdr/config.toml` -> `%APPDATA%\herdr\config.toml`
+  * `herdr/config.toml` -> `%APPDATA%\herdr\config.toml`
 * Update herdr
   * `herdr update`
   * Re-copy the config afterwards if it changed in the repo
@@ -163,12 +163,12 @@ The [Herdr desktop app](https://herdr.dev/guide/) manages agents locally and in 
 * Install the app (it also installs herdr-core and then updates itself)
   * `powershell -c "irm https://releases.herdr.dev/app/install.ps1 | iex"`
 * Copy the app config (start the app once first, so it creates the folder; it applies changes while running)
-  * `herdr-app/.config/herdr-app/settings.json` -> `%USERPROFILE%\.config\herdr-app\settings.json`
-  * `herdr-app/.config/herdr-app/themes/dracula.json` -> `%USERPROFILE%\.config\herdr-app\themes\dracula.json` (`settings.json` picks this theme)
-  * `herdr-app/.config/herdr-app/mods/tab-autoname/` -> `%USERPROFILE%\.config\herdr-app\mods\tab-autoname\`
+  * `herdr-app/settings.json` -> `%USERPROFILE%\.config\herdr-app\settings.json`
+  * `herdr-app/themes/dracula.json` -> `%USERPROFILE%\.config\herdr-app\themes\dracula.json` (`settings.json` picks this theme)
+  * `herdr-app/mods/tab-autoname/` -> `%USERPROFILE%\.config\herdr-app\mods\tab-autoname\`
     * Names tabs after the work in them, e.g. `Fix login bug (shop ⎇ ABC-142)` for an agent or `.dotfiles ⎇ feature/ps-sync` for a shell. Tabs you name yourself are left alone; to hand one back, clear its name (`herdr-app do tab.rename --id <tab> --name ""`).
     * It's [herdr-tab-autoname](https://github.com/OliverRC/herdr-tab-autoname) at commit `3030a5b`, with one change in `names.js` so folder names and `~` work for Windows paths and for another machine's home (WSL's). To update, copy the newer `mods/tab-autoname/` over it and put that change back.
-  * `herdr-app/.config/herdr-app/layouts/my-main.json` -> `%USERPROFILE%\.config\herdr-app\layouts\my-main.json`, then switch to it (`ctrl-shift-l`, or `herdr-app do layout.switch --name my-main`)
+  * `herdr-app/layouts/my-main.json` -> `%USERPROFILE%\.config\herdr-app\layouts\my-main.json`, then switch to it (`ctrl-shift-l`, or `herdr-app do layout.switch --name my-main`)
     * A copy of Herdr's `main` layout (version 0.1.14) with an invisible block that runs `tab-autoname`: a mod only runs while a layout shows it, and Herdr's own layouts are read-only. The copy doesn't get Herdr's later changes to `main`; to take them, clone `main` again (`herdr-app do layout.clone --name main --as my-main`, after moving the old file aside) and add the root's `floating` entry back.
   * Everything else in that folder is Herdr's own or this machine's state. `keys.json` is left out until a shortcut is changed: Herdr only adds new default shortcuts to a `keys.json` nobody has edited.
   * A file the app rejects is reported in `<name>.error` beside it (e.g. `settings.error`)
