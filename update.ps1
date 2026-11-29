@@ -2,7 +2,8 @@
 
 <#
 .SYNOPSIS
-Automates the update steps described in linux/README.md. Idempotent — safe to run multiple times.
+Automates the update steps described in linux/README.md (Debian) and windows/README.md. Idempotent — safe
+to run multiple times.
 
 .DESCRIPTION
 Runs the retire steps, updates the tools, pulls and syncs the dotfiles with sync.ps1 and runs the setup
@@ -176,22 +177,17 @@ function Sync-Dotfiles {
   }
 }
 
-# ---------- Main ----------
-
-Write-Host ''
-Write-Host "`e[1mdotfiles updater`e[0m"
-if (Test-DryRun) { Write-Host "`e[0;34mDry-run mode — no changes will be made`e[0m" }
-Write-Host ''
-
-try {
-  Assert-Linux
-  Start-SudoKeepAlive
-
+function Invoke-Retire {
   if ($SkipRetire) {
     Write-Skip 'Skipping retire steps (-SkipRetire)'
   } else {
     Invoke-RetireSteps
   }
+}
+
+function Invoke-LinuxUpdate {
+  Start-SudoKeepAlive
+  Invoke-Retire
   Update-System
   Update-GitKraken
   Update-Node
@@ -204,6 +200,24 @@ try {
   Update-ClaudeCode
   Sync-Dotfiles
   Invoke-SetupActions
+}
+
+function Invoke-WindowsUpdate {
+  Invoke-Retire
+  Sync-Dotfiles
+  Invoke-SetupActions
+}
+
+# ---------- Main ----------
+
+Write-Host ''
+Write-Host "`e[1mdotfiles updater`e[0m"
+if (Test-DryRun) { Write-Host "`e[0;34mDry-run mode — no changes will be made`e[0m" }
+Write-Host ''
+
+try {
+  Assert-SupportedOs
+  if ($IsWindows) { Invoke-WindowsUpdate } else { Invoke-LinuxUpdate }
 } catch {
   Write-StopReason $_
   exit 1

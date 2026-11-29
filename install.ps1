@@ -2,7 +2,8 @@
 
 <#
 .SYNOPSIS
-Automates the Debian setup described in linux/README.md. Idempotent — safe to run multiple times.
+Automates the setup described in linux/README.md (Debian) and windows/README.md. Idempotent — safe to run
+multiple times.
 
 .DESCRIPTION
 Runs the retire steps, installs the tools, applies the dotfiles with sync.ps1 and runs the setup actions.
@@ -207,22 +208,17 @@ function Sync-Dotfiles {
   }
 }
 
-# ---------- Main ----------
-
-Write-Host ''
-Write-Host "`e[1mdotfiles installer`e[0m"
-if (Test-DryRun) { Write-Host "`e[0;34mDry-run mode — no changes will be made`e[0m" }
-Write-Host ''
-
-try {
-  Assert-Linux
-  Start-SudoKeepAlive
-
+function Invoke-Retire {
   if ($SkipRetire) {
     Write-Skip 'Skipping retire steps (-SkipRetire)'
   } else {
     Invoke-RetireSteps
   }
+}
+
+function Invoke-LinuxInstall {
+  Start-SudoKeepAlive
+  Invoke-Retire
   Update-System
   Install-Packages
   Install-Starship
@@ -238,6 +234,24 @@ try {
   Install-ClaudeCode
   Sync-Dotfiles
   Invoke-SetupActions
+}
+
+function Invoke-WindowsInstall {
+  Invoke-Retire
+  Sync-Dotfiles
+  Invoke-SetupActions
+}
+
+# ---------- Main ----------
+
+Write-Host ''
+Write-Host "`e[1mdotfiles installer`e[0m"
+if (Test-DryRun) { Write-Host "`e[0;34mDry-run mode — no changes will be made`e[0m" }
+Write-Host ''
+
+try {
+  Assert-SupportedOs
+  if ($IsWindows) { Invoke-WindowsInstall } else { Invoke-LinuxInstall }
 } catch {
   Write-StopReason $_
   exit 1

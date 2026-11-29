@@ -113,6 +113,48 @@ Describe 'Common' {
     "$tmp/x" | Should -Exist
   }
 
+  It 'Invoke-Step runs a PowerShell command on Windows' -Skip:(-not $IsWindows) {
+    Invoke-Step "Set-Content -LiteralPath '$tmp/x' -Value 'ran'"
+    "$tmp/x" | Should -Exist
+  }
+
+  It 'Invoke-Step fails with StepFailed when the last native command exits non-zero' -Skip:(-not $IsWindows) {
+    $failure = $null
+    try { Invoke-Step 'cmd /c exit 3' 6>$null } catch { $failure = $_ }
+    $failure.FullyQualifiedErrorId | Should -BeLike 'StepFailed*'
+    $failure.Exception.Message | Should -Match ([regex]::Escape('Command failed (exit code 3)'))
+  }
+
+  It 'Invoke-Step never runs bash on Windows' -Skip:(-not $IsWindows) {
+    $savedPath = $env:PATH
+    try {
+      New-Item -ItemType Directory -Path "$tmp/bin" | Out-Null
+      Set-Content -LiteralPath "$tmp/bin/bash.ps1" -Value "Set-Content -LiteralPath '$tmp/bash-ran' -Value 'ran'"
+      $env:PATH = "$tmp/bin;$env:PATH"
+      Invoke-Step "Set-Content -LiteralPath '$tmp/x' -Value 'ran'"
+      "$tmp/x" | Should -Exist
+      "$tmp/bash-ran" | Should -Not -Exist
+    } finally {
+      $env:PATH = $savedPath
+    }
+  }
+
+  It 'Invoke-NativeCommand returns the exit code without throwing' -Skip:(-not $IsWindows) {
+    Invoke-NativeCommand 'cmd' '/c', 'exit 3' | Should -Be 3
+  }
+
+  It 'Invoke-NativeCommand prints a dry line, runs nothing and returns 0 in dry-run' {
+    Set-DryRun $true
+    $out = & { $code = Invoke-NativeCommand 'git' 'init', "$tmp/repo"; "code=$code" } 6>&1 | Out-String
+    "$tmp/repo" | Should -Not -Exist
+    $out | Should -Match ([regex]::Escape("~ git init $tmp/repo"))
+    $out | Should -Match 'code=0'
+  }
+
+  It 'Assert-SupportedOs passes on Linux and Windows' {
+    { Assert-SupportedOs } | Should -Not -Throw
+  }
+
   It 'Add-PathEntry puts a folder first on PATH once' -Skip:(-not $IsLinux) {
     $savedPath = $env:PATH
     try {

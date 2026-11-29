@@ -91,6 +91,8 @@ function Write-Skip { param([string]$Message) Write-Coloured '1;33' "  - $Messag
 function Write-Warn { param([string]$Message) Write-Coloured '1;33' "  ! $Message" }
 function Write-Dry { param([string]$Message) Write-Coloured '0;34' "  ~ $Message" }
 
+# Runs a command line in this OS's shell: bash on Linux, a child PowerShell on Windows (where bash.exe would
+# run it inside WSL instead). Throws StepFailed when it exits non-zero.
 function Invoke-Step {
   param([Parameter(Mandatory)][string]$Command)
   if (Test-DryRun) {
@@ -99,8 +101,13 @@ function Invoke-Step {
   }
   # The exit code is checked below, so a non-zero exit mustn't throw first and skip the warning.
   $PSNativeCommandUseErrorActionPreference = $false
-  # pipefail: a failed download in 'curl … | sh' must fail the step, not pass it
-  & bash -o pipefail -c $Command
+  if ($IsWindows) {
+    # pwsh -Command exits with only 0 or 1 unless the command passes on the last native exit code itself.
+    & pwsh -NoProfile -Command "$Command; exit `$LASTEXITCODE"
+  } else {
+    # pipefail: a failed download in 'curl … | sh' must fail the step, not pass it
+    & bash -o pipefail -c $Command
+  }
   $exitCode = $LASTEXITCODE
   if ($exitCode -ne 0) {
     $message = "Command failed (exit code $exitCode): $Command"
@@ -108,6 +115,20 @@ function Invoke-Step {
     # The id lets scripts tell this already-reported failure apart (see Write-StopReason).
     Write-Error -Message $message -ErrorId 'StepFailed' -Category InvalidResult -ErrorAction Stop
   }
+}
+
+# Runs a program directly, not through a shell, and returns its exit code without throwing, for callers that
+# tell exit codes apart (e.g. winget's "no applicable update"). In dry-run it prints the command and returns 0.
+function Invoke-NativeCommand {
+  [OutputType([int])]
+  param([Parameter(Mandatory)][string]$Command, [string[]]$Arguments = @())
+  if (Test-DryRun) {
+    Write-Dry (@($Command) + $Arguments -join ' ')
+    return 0
+  }
+  $PSNativeCommandUseErrorActionPreference = $false
+  & $Command @Arguments | Out-Host
+  $LASTEXITCODE
 }
 
 # Prints why a script stopped, unless Invoke-Step already did.
@@ -193,14 +214,13 @@ function Start-SudoKeepAlive {
   [void][Diagnostics.Process]::Start($start)
 }
 
-# Puts $Directory first on this process's PATH unless it's already there. Installers often put tools in
-# folders a fresh login doesn't have on PATH yet, and later steps need to find them.
-# The install, update and retire steps run apt, sudo and bash against a Linux home, so on Windows or macOS
-# they would fail part-way or change the wrong machine's files.
-function Assert-Linux {
-  if (-not $IsLinux) { throw 'This script only runs on Linux: on Windows, run it inside WSL' }
+# The scripts have steps for Linux and Windows only; on macOS they would run Linux's apt and sudo steps.
+function Assert-SupportedOs {
+  if ($IsMacOS) { throw 'This script runs on Linux and Windows, not macOS' }
 }
 
+# Puts $Directory first on this process's PATH unless it's already there. Installers often put tools in
+# folders a fresh login doesn't have on PATH yet, and later steps need to find them.
 function Add-PathEntry {
   param([Parameter(Mandatory)][string]$Directory)
   $separator = [IO.Path]::PathSeparator
@@ -215,5 +235,5 @@ function Test-Command {
 }
 
 Export-ModuleMember -Function ConvertTo-SlashPath, Get-PathComparison, Test-PathUnder, Get-HomeDir, Get-RepoDir, Get-StateDir, Resolve-TargetPath, Set-DryRun, Test-DryRun,
-  Write-Status, Write-Ok, Write-Skip, Write-Warn, Write-Dry, Invoke-Step, Write-StopReason, Read-TextFile, Write-TextFile, Resolve-LinkTarget, Resolve-PhysicalPath,
-  ConvertTo-ShellArgument, Start-SudoKeepAlive, Assert-Linux, Add-PathEntry, Test-Command
+  Write-Status, Write-Ok, Write-Skip, Write-Warn, Write-Dry, Invoke-Step, Invoke-NativeCommand, Write-StopReason, Read-TextFile, Write-TextFile, Resolve-LinkTarget, Resolve-PhysicalPath,
+  ConvertTo-ShellArgument, Start-SudoKeepAlive, Assert-SupportedOs, Add-PathEntry, Test-Command

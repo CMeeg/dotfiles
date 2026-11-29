@@ -184,7 +184,7 @@ Spec: manifest and targets, per-machine values and secrets, the Terminal format 
 
 Spec: installing and updating on Windows ("`Invoke-Step` picks its shell per OS"), retire steps ("`retire.ps1`, `install.ps1` and `update.ps1` drop `Assert-Linux`").
 
-**Files:** modify `lib/Common.psm1`, `install.ps1`, `update.ps1`, `retire.ps1`, `tests/Common.Tests.ps1`.
+**Files:** modify `lib/Common.psm1`, `lib/Setup.psm1`, `install.ps1`, `update.ps1`, `retire.ps1`, `tests/Common.Tests.ps1`; create `tests/Install.Tests.ps1` (the `install.ps1 -WhatIf` test, run against a sync fixture so it reads none of the machine's live files); the spec's Basis row on `pwsh -Command` exit codes and `.ps1` fakes is marked verified.
 
 **Interfaces:**
 - Produces: `Invoke-Step([string]$Command)`, which on Windows runs `pwsh -NoProfile -Command "$Command; exit `$LASTEXITCODE"` as a child process, checks its exit code, and keeps the same dry-run line and `StepFailed` error.
@@ -193,15 +193,15 @@ Spec: installing and updating on Windows ("`Invoke-Step` picks its shell per OS"
 - `install.ps1` and `update.ps1` call `Invoke-LinuxInstall`/`Invoke-WindowsInstall` (and `…Update`), private functions in each script holding today's step list and the Windows one; `Start-SudoKeepAlive` runs on Linux only.
 - `Setup.psm1`: `Invoke-SetupActions` dispatches by OS here (Linux: today's four; Windows: an empty list that Task 10 fills).
 
-- [ ] **Step 1:** Tests (Windows):
+- [x] **Step 1:** Tests (Windows):
   - `It 'Invoke-Step runs a PowerShell command on Windows'` (writes a temp file).
   - `It 'Invoke-Step fails with StepFailed when the last native command exits non-zero'` (`cmd /c exit 3`; proves the `exit $LASTEXITCODE` the spec's Basis lists as unverified).
-  - `It 'Invoke-NativeCommand returns the exit code without throwing'` (`cmd /c exit 3` → 3).
+  - `It 'Invoke-NativeCommand returns the exit code without throwing'` (`cmd /c exit 3` → 3), and on both OSes `It 'Invoke-NativeCommand prints a dry line, runs nothing and returns 0 in dry-run'`.
   - `It 'Invoke-Step never runs bash on Windows'` (a fake `bash.ps1` first on `PATH` that writes a marker file; the marker isn't written).
   - `It 'install.ps1 -WhatIf runs on Windows and prints no apt, sudo, sshd or linger lines'`.
   - Run: they fail.
-- [ ] **Step 2:** Implement. `Invoke-WindowsInstall` and `Invoke-WindowsUpdate` start with retire, sync and setup-actions steps only; Tasks 8 to 10 add to them in the order the spec gives (retire → tools → sync → setup actions).
-- [ ] **Step 3:** Both suites pass; `pwsh ./install.ps1 -WhatIf` and `pwsh ./update.ps1 -WhatIf` run cleanly in WSL with the same output as before this task.
+- [x] **Step 2:** Implement. `Invoke-WindowsInstall` and `Invoke-WindowsUpdate` start with retire, sync and setup-actions steps only; Tasks 8 to 10 add to them in the order the spec gives (retire → tools → sync → setup actions).
+- [x] **Step 3:** Both suites pass; `pwsh ./install.ps1 -WhatIf` and `pwsh ./update.ps1 -WhatIf` run cleanly in WSL with the same output as before this task.
 - [ ] **Checkpoint:** the developer reviews and commits.
 
 ### Task 8: The winget package list

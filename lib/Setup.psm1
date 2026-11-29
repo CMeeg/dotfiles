@@ -160,6 +160,8 @@ function Invoke-UserLinger {
 
 function Invoke-SetupActions {
   Write-Status 'Running setup actions...'
+  # The actions below are Linux ones.
+  if ($IsWindows) { return }
   Invoke-HerdrIntegration claude
   Invoke-HerdrIntegration opencode
   Invoke-WslSshd
