@@ -26,7 +26,7 @@ BeforeAll {
 
 Describe 'remove-chocolatey.ps1' -Skip:(-not $IsWindows) {
   BeforeEach {
-    $names = 'PATH', 'LOCALAPPDATA', 'USERPROFILE', 'FAKE_CHOCO_STATE', 'FAKE_CHOCO_LOG', 'FAKE_CHOCO_EXIT', 'FAKE_WINGET_LOG',
+    $names = 'PATH', 'LOCALAPPDATA', 'USERPROFILE', 'FAKE_CHOCO_STATE', 'FAKE_CHOCO_LOG', 'FAKE_CHOCO_EXIT', 'FAKE_CHOCO_DEPENDS', 'FAKE_WINGET_LOG',
       'FAKE_WINGET_INSTALLED', 'FAKE_WINGET_EXIT'
     $saved = @{}
     foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
@@ -37,6 +37,7 @@ Describe 'remove-chocolatey.ps1' -Skip:(-not $IsWindows) {
     $env:FAKE_CHOCO_LOG = "$tmp\calls.log"
     $env:FAKE_WINGET_LOG = "$tmp\calls.log"
     $env:FAKE_CHOCO_EXIT = $null
+    $env:FAKE_CHOCO_DEPENDS = $null
     $env:FAKE_WINGET_INSTALLED = $null
     $env:FAKE_WINGET_EXIT = $null
     $env:LOCALAPPDATA = "$tmp\LocalAppData"
@@ -146,6 +147,29 @@ Describe 'remove-chocolatey.ps1' -Skip:(-not $IsWindows) {
       $out | Should -Match '  ! jetbrainsmono stays'
       Invoke-Captured { Invoke-PackagePlan -Apply -ForceJetBrainsMono } | Out-Null
       Get-Calls | Should -Contain 'uninstall jetbrainsmono -y'
+    }
+
+    It 'tries a refused uninstall again once the package depending on it is gone' {
+      # The order the phases give: dotnet-10.0-sdk first, although dotnet-sdk depends on it, which holds up the
+      # band below it and the dependencies after that.
+      Set-ChocolateyPackages 'dotnet-10.0-sdk', 'dotnet-sdk', 'dotnet-10.0-sdk-4xx', 'vcredist140', 'chocolatey-core.extension'
+      $env:FAKE_CHOCO_DEPENDS = 'dotnet-sdk>dotnet-10.0-sdk;dotnet-10.0-sdk>dotnet-10.0-sdk-4xx;dotnet-10.0-sdk-4xx>vcredist140;vcredist140>chocolatey-core.extension'
+      $env:FAKE_WINGET_INSTALLED = 'Microsoft.DotNet.SDK.10'
+      $out = Invoke-Captured { Invoke-PackagePlan -Apply }
+      Get-Content -LiteralPath $env:FAKE_CHOCO_STATE | Should -BeNullOrEmpty
+      $out | Should -Match 'Trying the 4 failed uninstalls again \(pass 2\)'
+      $out | Should -Not -Match '  ! '
+    }
+
+    It 'stops trying again when a pass removes nothing more, and warns once for each package left' {
+      Set-ChocolateyPackages 'deno', 'gh', 'vcredist140'
+      $env:FAKE_CHOCO_EXIT = 'deno=1'
+      $env:FAKE_CHOCO_DEPENDS = 'deno>vcredist140'
+      $out = Invoke-Captured { Invoke-PackagePlan -Apply }
+      @(Get-Calls | Where-Object { $_ -like 'uninstall deno*' }).Count | Should -Be 2
+      Get-Content -LiteralPath $env:FAKE_CHOCO_STATE | ForEach-Object { ($_ -split '\|')[0] } | Should -Be @('deno', 'vcredist140')
+      ([regex]::Matches($out, '  ! deno: choco uninstall failed \(exit code 1\)')).Count | Should -Be 1
+      ([regex]::Matches($out, '  ! vcredist140: choco uninstall failed \(exit code 1\)')).Count | Should -Be 1
     }
 
     It 'warns and carries on when an uninstall fails' {

@@ -168,13 +168,63 @@ function Invoke-Native {
 
 # ---------- Packages ----------
 
+# Returns choco's exit code; the caller decides whether a failure is final.
 function Invoke-Uninstall {
   param([string]$Name, [switch]$RecordOnly, [switch]$Apply)
   $arguments = @('uninstall', $Name, '-y')
   if ($RecordOnly) { $arguments += '-n', '--skipautouninstaller' }
-  $code = Invoke-Native 'choco' $arguments -Apply:$Apply
-  if ($code -ne 0) { Write-Warn "${Name}: choco uninstall failed (exit code $code)" }
-  $code -eq 0
+  Invoke-Native 'choco' $arguments -Apply:$Apply
+}
+
+# Runs one package's step. Returns 0 when it's done or deliberately kept, or choco's exit code when the uninstall
+# failed, which may only mean another package still depends on this one.
+function Invoke-PackageStep {
+  param([string]$Name, [hashtable]$Step, [switch]$Apply, [switch]$ForcePython315, [switch]$ForceJetBrainsMono)
+  if ($Step.ContainsKey('Guard')) {
+    if ($Step.Guard -eq 'UvPython' -and -not $ForcePython315 -and -not (Test-UvPython)) {
+      Write-Warn "$Name stays: uv's python (~\.local\bin\python.exe) isn't there yet $script:Dash run install.ps1 first, or pass -ForcePython315"
+      return 0
+    }
+    if ($Step.Guard -eq 'Font' -and -not $ForceJetBrainsMono) {
+      Write-Warn "$Name stays: pass -ForceJetBrainsMono once GitKraken uses the JetBrainsMono Nerd Font"
+      return 0
+    }
+  }
+  switch ($Step.Action) {
+    'Adopt' {
+      if (-not (Test-WingetSees $Step.WingetId)) {
+        Write-Warn "${Name}: winget doesn't see $($Step.WingetId), so it stays in Chocolatey"
+        return 0
+      }
+      $code = Invoke-Uninstall $Name -RecordOnly -Apply:$Apply
+      if ($code -eq 0 -and $Apply) { Write-Ok "${Name}: Chocolatey's record removed; the program stays, and winget upgrades it as $($Step.WingetId)" }
+      return $code
+    }
+    'Replace' {
+      if (-not (Test-WingetSees $Step.WingetId)) {
+        $code = Invoke-Native 'winget' @('install', '--id', $Step.WingetId, '--exact', '--source', 'winget',
+          '--accept-package-agreements', '--accept-source-agreements', '--silent') -Apply:$Apply
+        if ($code -ne 0) {
+          Write-Warn "${Name}: winget couldn't install $($Step.WingetId) (exit code $code), so it stays in Chocolatey"
+          return 0
+        }
+      }
+      $code = Invoke-Uninstall $Name -Apply:$Apply
+      if ($code -eq 0 -and $Apply) { Write-Ok "${Name}: replaced by winget's $($Step.WingetId)" }
+      return $code
+    }
+    'Remove' {
+      $code = Invoke-Uninstall $Name -Apply:$Apply
+      if ($code -eq 0 -and $Apply) { Write-Ok "${Name}: uninstalled" }
+      return $code
+    }
+    'Forget' {
+      $code = Invoke-Uninstall $Name -RecordOnly -Apply:$Apply
+      if ($code -eq 0 -and $Apply) { Write-Ok "${Name}: Chocolatey's record removed" }
+      return $code
+    }
+  }
+  0
 }
 
 function Invoke-PackagePlan {
@@ -192,48 +242,22 @@ function Invoke-PackagePlan {
     [pscustomobject]@{ Name = $name; Step = $step; Index = $index }
   }
   # Windows PowerShell's Sort-Object isn't stable, so the list's own order breaks ties within a phase.
-  foreach ($item in @($steps | Sort-Object { $_.Step.Phase }, Index)) {
-    $name = $item.Name
-    $step = $item.Step
-    if ($step.ContainsKey('Guard')) {
-      if ($step.Guard -eq 'UvPython' -and -not $ForcePython315 -and -not (Test-UvPython)) {
-        Write-Warn "$name stays: uv's python (~\.local\bin\python.exe) isn't there yet $script:Dash run install.ps1 first, or pass -ForcePython315"
-        continue
-      }
-      if ($step.Guard -eq 'Font' -and -not $ForceJetBrainsMono) {
-        Write-Warn "$name stays: pass -ForceJetBrainsMono once GitKraken uses the JetBrainsMono Nerd Font"
-        continue
-      }
-    }
-    switch ($step.Action) {
-      'Adopt' {
-        if (-not (Test-WingetSees $step.WingetId)) {
-          Write-Warn "${name}: winget doesn't see $($step.WingetId), so it stays in Chocolatey"
-          continue
-        }
-        if ((Invoke-Uninstall $name -RecordOnly -Apply:$Apply) -and $Apply) {
-          Write-Ok "${name}: Chocolatey's record removed; the program stays, and winget upgrades it as $($step.WingetId)"
-        }
-      }
-      'Replace' {
-        if (-not (Test-WingetSees $step.WingetId)) {
-          $code = Invoke-Native 'winget' @('install', '--id', $step.WingetId, '--exact', '--source', 'winget',
-            '--accept-package-agreements', '--accept-source-agreements', '--silent') -Apply:$Apply
-          if ($code -ne 0) {
-            Write-Warn "${name}: winget couldn't install $($step.WingetId) (exit code $code), so it stays in Chocolatey"
-            continue
-          }
-        }
-        if ((Invoke-Uninstall $name -Apply:$Apply) -and $Apply) { Write-Ok "${name}: replaced by winget's $($step.WingetId)" }
-      }
-      'Remove' {
-        if ((Invoke-Uninstall $name -Apply:$Apply) -and $Apply) { Write-Ok "${name}: uninstalled" }
-      }
-      'Forget' {
-        if ((Invoke-Uninstall $name -RecordOnly -Apply:$Apply) -and $Apply) { Write-Ok "${name}: Chocolatey's record removed" }
-      }
-    }
+  $pending = @($steps | Sort-Object { $_.Step.Phase }, Index)
+  # The phases don't capture every dependency, and choco refuses to uninstall a package another installed package
+  # depends on, so the failed steps are tried again while a pass still makes progress.
+  $pass = 1
+  $failed = @()
+  while ($pending.Count) {
+    $failed = @(foreach ($item in $pending) {
+        $code = Invoke-PackageStep $item.Name $item.Step -Apply:$Apply -ForcePython315:$ForcePython315 -ForceJetBrainsMono:$ForceJetBrainsMono
+        if ($code -ne 0) { $item | Add-Member -NotePropertyName Code -NotePropertyValue $code -Force -PassThru }
+      })
+    if (-not $failed.Count -or $failed.Count -eq $pending.Count) { break }
+    $pass++
+    Write-Status "Trying the $($failed.Count) failed uninstalls again (pass $pass), now that other packages are gone..."
+    $pending = $failed
   }
+  foreach ($item in $failed) { Write-Warn "$($item.Name): choco uninstall failed (exit code $($item.Code))" }
 }
 
 # ---------- Chocolatey itself ----------
