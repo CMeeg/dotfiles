@@ -91,7 +91,7 @@ function Set-ProjectsDirectory {
   } else {
     $dir = "$(Get-HomeDir)/Projects".Replace('/', '\')
     Set-UserEnvironmentVariable 'PROJECTS_DIR' $dir
-    Write-Ok "PROJECTS_DIR set to $dir — set it yourself on a machine that keeps projects elsewhere"
+    Write-Ok "PROJECTS_DIR set to $dir — set it yourself on a machine that keeps projects elsewhere; sign out and in (or end every WindowsTerminal.exe) before opening Terminal"
   }
   if (Test-Path -LiteralPath $dir) { return }
   if (Test-DryRun) {

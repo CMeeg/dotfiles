@@ -39,7 +39,10 @@ function Get-WindowsPackages {
   New-WindowsPackage 'Microsoft.NuGet'
   New-WindowsPackage 'Microsoft.Azure.StorageExplorer'
   New-WindowsPackage 'WinDirStat.WinDirStat'
-  New-WindowsPackage 'OctasoftLtd.WSLUI'
+  # Its manifest depends on the WSL Windows feature, which winget only processes with administrator rights, so
+  # without this an install or upgrade from a normal terminal fails (0x8A150019). WSL is already on any machine
+  # this setup is for.
+  New-WindowsPackage 'OctasoftLtd.WSLUI' '--skip-dependencies'
 }
 
 Export-ModuleMember -Function Get-WindowsPackages

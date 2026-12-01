@@ -8,7 +8,7 @@ On a fresh Windows 11 machine, in an ordinary terminal (not as administrator):
 2. In a new terminal, clone the repo: `git clone https://github.com/<user>/dotfiles.git $env:USERPROFILE\.dotfiles`
 3. `cd $env:USERPROFILE\.dotfiles`, then `powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1`
    * `-WhatIf` previews instead; it still installs PowerShell 7, which the preview runs in
-   * Open a new terminal afterwards, so the new `PATH` and profile apply
+   * Sign out and in afterwards, so the new `PATH`, `PROJECTS_DIR` and profile apply (a new Windows Terminal window can still have the old environment)
 
 [`bootstrap.ps1`](../bootstrap.ps1) installs PowerShell 7 with winget if it's missing and runs [`install.ps1`](../install.ps1), which:
 
@@ -29,7 +29,7 @@ Installers that need administrator rights ask through UAC themselves, so a fresh
   * `~/.gitconfig.local` for git settings that differ on this machine, e.g. `[user]` `email = <work address>`; `git/.gitconfig` includes it last, so its values win, and git ignores it when it's missing
   * `~/.secrets.ps1` for private environment variables in PowerShell, as lines such as `$env:<NAME> = '...'`; the profile dot-sources it when it exists
   * Windows environment variables for programs started outside a shell (Settings → System → About → Advanced system settings → Environment Variables)
-  * `PROJECTS_DIR` on a machine whose projects are elsewhere, e.g. `D:\Projects`: set it as a user variable before `install.ps1`, which otherwise sets it to `%USERPROFILE%\Projects`. Windows Terminal starts new tabs there
+  * `PROJECTS_DIR` on a machine whose projects are elsewhere, e.g. `D:\Projects`: set it as a user variable before `install.ps1`, which otherwise sets it to `%USERPROFILE%\Projects`. Windows Terminal starts new tabs there. Terminal sees a newly set variable only once every `WindowsTerminal.exe` has ended: closing its windows can leave one running, and signing out and in ends it
 * Signing in to apps and their own settings: Claude Code (`claude`), GitKraken ([gitkraken](../gitkraken/README.md)), Docker Desktop, PowerToys, 1Password and Chrome; making Windows Terminal the default terminal; pinning apps to the taskbar
 * In the Herdr app: switching to the `my-main` layout and adding the WSL machine (see [herdr app](#herdr-app))
 * Optional: [Tailscale](#tailscale-optional-personal), [NextDNS](#other-tools), the [dev proxy](#dev-proxy) and [pgAdmin](#other-tools)
@@ -41,7 +41,7 @@ For a machine set up before the scripts, which already has its own copies of the
 1. Pull the repo (`git pull` in `%USERPROFILE%\.dotfiles`)
 2. `pwsh ./sync.ps1 -NoPull`, in a terminal, without `-InitialApply`: each live file that differs from the repo opens in VS Code's merge editor, so this machine's own extras can be kept. This also creates sync's state folder, so `install.ps1` doesn't back up and replace the files instead
 3. Check `pwsh ./install.ps1 -WhatIf`'s list of packages to install. A program installed outside winget that winget can't match to the list's id shows as one to install although it's there, and `install.ps1` would install a second copy: uninstall it first (e.g. a Chrome or WSL UI installed from their own sites)
-4. `pwsh ./install.ps1`
+4. `pwsh ./install.ps1`, then sign out and in, so Windows Terminal picks up `PROJECTS_DIR`
 5. If Chocolatey is installed, from an **administrator** Windows PowerShell: `powershell -ExecutionPolicy Bypass -File .\windows\remove-chocolatey.ps1` previews what happens to each Chocolatey package (a package not in its plan is reported and left alone); then run it again with `-Apply`. It keeps Chocolatey's Python 3.15 until uv's Python is installed (`-ForcePython315` overrides), and plain JetBrains Mono until `-ForceJetBrainsMono` says GitKraken uses the Nerd Font
 6. `pwsh ./update.ps1`: upgrades the programs adopted from Chocolatey with winget, and removes Aspire's script install now that winget's Aspire is there
 

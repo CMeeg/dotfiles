@@ -147,11 +147,12 @@ Describe 'winget packages' -Skip:(-not $IsWindows) {
 }
 
 Describe 'Windows package list' {
-  It 'lists each id once, with Git and PowerShell installer arguments' {
+  It 'lists each id once, with Git, PowerShell and WSL UI installer arguments' {
     $packages = @(Get-WindowsPackages)
     $packages.Id | Group-Object | Where-Object Count -gt 1 | Should -BeNullOrEmpty
     ($packages | Where-Object Id -eq 'Git.Git').Arguments | Should -Be @('--custom', '/COMPONENTS="gitlfs,assoc,assoc_sh"')
     ($packages | Where-Object Id -eq 'Microsoft.PowerShell').Arguments | Should -Be @('--installer-type', 'wix')
+    ($packages | Where-Object Id -eq 'OctasoftLtd.WSLUI').Arguments | Should -Be @('--skip-dependencies')
     foreach ($id in 'astral-sh.uv', 'OpenJS.NodeJS.LTS', 'Schniz.fnm', 'pnpm.pnpm', 'jqlang.jq', 'DEVCOM.JetBrainsMonoNerdFont', 'Microsoft.Aspire', 'OctasoftLtd.WSLUI') {
       $packages.Id | Should -Contain $id
     }
