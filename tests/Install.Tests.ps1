@@ -52,8 +52,11 @@ Describe 'install.ps1 and update.ps1 on Linux' -Skip:(-not $IsLinux) {
 Describe 'install.ps1 on Windows' -Skip:(-not $IsWindows) {
   BeforeEach {
     # A fixture home, repo and state, so the dry run's sync reads nothing of this machine's, and a fake winget.
+    # LOCALAPPDATA too: the scripts put the tool folders under it ahead of PATH, which would put this machine's
+    # real herdr and winget-linked tools ahead of the fakes.
     $f = New-SyncFixture
-    $saved = @{ PATH = $env:PATH; FAKE_WINGET_LOG = $env:FAKE_WINGET_LOG; FAKE_WINGET_INSTALLED = $env:FAKE_WINGET_INSTALLED }
+    $saved = @{ PATH = $env:PATH; LOCALAPPDATA = $env:LOCALAPPDATA; FAKE_WINGET_LOG = $env:FAKE_WINGET_LOG; FAKE_WINGET_INSTALLED = $env:FAKE_WINGET_INSTALLED }
+    $env:LOCALAPPDATA = "$($f.Root)\LocalAppData"
     $env:PATH = "$PSScriptRoot/fakes/windows;$env:PATH"
     $env:FAKE_WINGET_LOG = "$($f.Root)/winget.log"
     $env:FAKE_WINGET_INSTALLED = 'Git.Git'

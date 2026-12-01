@@ -6,7 +6,6 @@ Import-Module "$PSScriptRoot/Manifest.psm1"
 Import-Module "$PSScriptRoot/State.psm1"
 Import-Module "$PSScriptRoot/Json.psm1"
 
-# Ordinal: a change of case, or of Unicode form, is a change.
 # A live file's text with CRLF line endings read as LF. Programs on Windows may write CRLF while the repo
 # stays LF, and a file that differs only by line endings isn't a change. The repo text and what sync writes
 # are left as they are.
@@ -18,6 +17,7 @@ function ConvertTo-LfText {
   $Text.Replace("`r`n", "`n")
 }
 
+# Ordinal: a change of case, or of Unicode form, is a change.
 function Test-SameText {
   param($A, $B)
   [string]::Equals($A, $B, [StringComparison]::Ordinal)

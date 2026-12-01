@@ -158,18 +158,31 @@ Describe 'Windows tools' -Skip:(-not $IsWindows) {
   }
 
   Context 'Python' {
-    It 'Test-PythonStoreAlias is true when python resolves to the WindowsApps alias' {
-      New-Item -ItemType Directory -Path "$tmp/Microsoft/WindowsApps" | Out-Null
+    BeforeEach {
+      New-Item -ItemType Directory -Path "$tmp/Microsoft/WindowsApps", "$tmp/.local/bin", "$tmp/empty" | Out-Null
       Set-Content -LiteralPath "$tmp/Microsoft/WindowsApps/python.exe" -Value ''
-      $env:PATH = "$tmp\Microsoft\WindowsApps;$env:PATH"
+      Set-Content -LiteralPath "$tmp/.local/bin/python.exe" -Value ''
+    }
+
+    It "Test-PythonStoreAlias is true when the saved user PATH reaches the WindowsApps alias first, whatever this process's PATH says" {
+      Mock Get-PersistedEnvironmentVariable -ModuleName WindowsTools -ParameterFilter { $Scope -eq 'Machine' } { "$tmp\empty" }
+      Mock Get-PersistedEnvironmentVariable -ModuleName WindowsTools -ParameterFilter { $Scope -eq 'User' } {
+        "$tmp\Microsoft\WindowsApps;$tmp\.local\bin"
+      }
+      $env:PATH = "$tmp\.local\bin;$env:PATH"
       Test-PythonStoreAlias | Should -BeTrue
     }
 
-    It "Test-PythonStoreAlias is false when python is uv's" {
-      New-Item -ItemType Directory -Path "$tmp/Microsoft/WindowsApps", "$tmp/.local/bin" | Out-Null
-      Set-Content -LiteralPath "$tmp/Microsoft/WindowsApps/python.exe" -Value ''
-      Set-Content -LiteralPath "$tmp/.local/bin/python.exe" -Value ''
-      $env:PATH = "$tmp\.local\bin;$tmp\Microsoft\WindowsApps;$env:PATH"
+    It "Test-PythonStoreAlias is false when the saved PATH reaches uv's python first" {
+      Mock Get-PersistedEnvironmentVariable -ModuleName WindowsTools -ParameterFilter { $Scope -eq 'Machine' } { $null }
+      Mock Get-PersistedEnvironmentVariable -ModuleName WindowsTools -ParameterFilter { $Scope -eq 'User' } {
+        "$tmp\.local\bin\;$tmp\Microsoft\WindowsApps"
+      }
+      Test-PythonStoreAlias | Should -BeFalse
+    }
+
+    It 'Test-PythonStoreAlias is false when no saved PATH entry has a python.exe' {
+      Mock Get-PersistedEnvironmentVariable -ModuleName WindowsTools { "$tmp\empty" }
       Test-PythonStoreAlias | Should -BeFalse
     }
   }

@@ -91,10 +91,13 @@ Describe 'Windows setup actions' -Skip:(-not $IsWindows) {
     $out | Should -Not -Match '✓'
   }
 
-  It "a policy preview prints the command only" {
+  It "a policy preview hands the command to Invoke-Step, which prints it, and reports no result" {
     Mock Get-WindowsPowerShellPolicy -ModuleName WindowsSettings { 'Restricted' }
     Set-DryRun $true
     Invoke-Captured { Set-WindowsPowerShellPolicy } | Should -Not -Match '  [✓!] '
+    Should -Invoke Invoke-Step -ModuleName WindowsSettings -Times 1 -Exactly -ParameterFilter {
+      $Command -like '*Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned*'
+    }
     Should -Invoke Get-WindowsPowerShellPolicy -ModuleName WindowsSettings -Times 1 -Exactly
   }
 

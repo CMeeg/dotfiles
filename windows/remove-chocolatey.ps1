@@ -326,6 +326,9 @@ function Invoke-Main {
   if (-not $Apply) { Write-Host "$script:Esc[0;34mPreview $script:Dash nothing changes; run again with -Apply to make these changes$script:Esc[0m" }
   Invoke-PackagePlan -Apply:$Apply -ForcePython315:$ForcePython315 -ForceJetBrainsMono:$ForceJetBrainsMono
   Remove-ChocolateyItself -Apply:$Apply
+  # Any package still in Chocolatey (a failed uninstall, a failed winget install or a guard that held) means
+  # Chocolatey stayed, so the run didn't finish.
+  if ($Apply -and @(Get-ChocolateyPackages).Count) { exit 1 }
 }
 
 # Dot-sourced (as the tests do), the script only defines its functions.

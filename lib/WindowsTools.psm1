@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/Common.psm1"
 Import-Module "$PSScriptRoot/Tools.psm1"
 Import-Module "$PSScriptRoot/Winget.psm1"
+Import-Module "$PSScriptRoot/WindowsEnvironment.psm1"
 
 # Windows tools that need more than a fixed winget id: the .NET SDKs and Ruby (whose ids carry a version),
 # settings for fnm and VS Code, and the tools with installers of their own.
@@ -128,12 +129,22 @@ function Update-Ruby {
 
 # Windows' App Installer adds python.exe and python3.exe aliases to %LOCALAPPDATA%\Microsoft\WindowsApps that only
 # offer the Microsoft Store. That folder usually comes before ~\.local\bin on the user PATH, so while the aliases
-# are on, python doesn't run uv's Python.
+# are on, python doesn't run uv's Python. A new shell's PATH is the machine PATH then the user PATH, so their
+# saved order decides; this process's PATH has the tool folders first and would always find uv's.
 function Test-PythonStoreAlias {
   [OutputType([bool])]
   param()
-  $python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-  [bool]($python -and $python.Source -like '*\Microsoft\WindowsApps\*')
+  foreach ($scope in 'Machine', 'User') {
+    $value = Get-PersistedEnvironmentVariable 'Path' $scope
+    if (-not $value) { continue }
+    foreach ($entry in $value -split ';' | Where-Object { $_ }) {
+      $dir = [Environment]::ExpandEnvironmentVariables($entry).TrimEnd('\')
+      if (Test-Path -LiteralPath (Join-Path $dir 'python.exe') -PathType Leaf) {
+        return $dir -like '*\Microsoft\WindowsApps'
+      }
+    }
+  }
+  $false
 }
 
 # ---------- fnm and VS Code ----------

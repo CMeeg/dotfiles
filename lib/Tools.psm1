@@ -89,13 +89,14 @@ function Get-HerdrCorePath {
 # The folders installers put tools in. Scripts put them on their own PATH, because on a fresh machine the shell
 # that started them predates the tools. On Linux they're the ones bash/.bashrc adds to PATH; on Windows,
 # uv's Python and Claude Code go in ~/.local/bin, herdr keeps a stable folder for its current release, and
-# winget links its portable packages' commands into one folder.
+# winget links its portable packages' commands into one folder. LOCALAPPDATA is read from the environment, as
+# HOME is, so tests can point both at a fixture and keep their fakes ahead of the real tools.
 function Get-ToolBinDirectories {
   [OutputType([string[]])]
   param()
   $homeDir = Get-HomeDir
   if ($IsWindows) {
-    $localAppData = ConvertTo-SlashPath ([Environment]::GetFolderPath('LocalApplicationData'))
+    $localAppData = ConvertTo-SlashPath $env:LOCALAPPDATA
     return "$homeDir/.local/bin", "$localAppData/Programs/Herdr/bin", "$localAppData/Microsoft/WinGet/Links"
   }
   "$homeDir/.local/bin", "$homeDir/.local/share/fnm", "$homeDir/.local/share/pnpm/bin", "$homeDir/.opencode/bin",

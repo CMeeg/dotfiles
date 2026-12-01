@@ -89,7 +89,7 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
 * Copy git config
   * `git/.gitconfig` -> `%USERPROFILE%\.gitconfig`
   * It ends by including `~/.gitconfig.local`, for settings that differ on this machine (see [What stays manual](#what-stays-manual))
-  * Git for Windows also has a system config (`C:\Program Files\Git\etc\gitconfig`) with the installer's choices, which may include `core.autocrlf=true`, `pull.rebase=false` and `init.defaultBranch=master` *(seen on a Chocolatey install; a winget install may differ)*, and `credential.helper=manager` ([Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager)). `.gitconfig` overrides the first three; the credential helper comes only from the system config. Check with `git config --show-origin --get pull.rebase` (it should print `true` from `.gitconfig`)
+  * Git for Windows also has a system config (`C:\Program Files\Git\etc\gitconfig`) with the installer's choices, which may include `core.autocrlf=true`, `pull.rebase=false` and `init.defaultBranch=master` *(seen on a Chocolatey install; a winget install may differ)*, and `credential.helper=manager` ([Git Credential Manager](https://github.com/git-ecosystem/git-credential-manager)). `.gitconfig` overrides the first three, and the repo's `.gitattributes` checks its own files out with LF even before `.gitconfig` is applied; the credential helper comes only from the system config. Check with `git config --show-origin --get pull.rebase` (it should print `true` from `.gitconfig`)
 
 ### vscode
 
