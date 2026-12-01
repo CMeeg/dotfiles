@@ -68,8 +68,8 @@ function Update-WingetPackages {
       Write-Skip "$($package.Id) is not installed — skipping"
       continue
     }
-    # The install arguments too: an upgrade without --installer-type picks the default installer, and winget
-    # refuses one of a different type from the installed version's.
+    # The install arguments too, so an upgrade installs the same way (e.g. Git's components, WSL UI's skipped
+    # dependency).
     $code = Invoke-NativeCommand 'winget' (@('upgrade', '--id', $package.Id) + $script:QuietArguments + $package.Arguments)
     if ($code -eq 0) {
       Write-Ok "$($package.Id) updated"

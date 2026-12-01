@@ -13,8 +13,8 @@ function Get-WindowsPackages {
   # Git LFS, .git* config files opening in the default editor and .sh files running in Git Bash; --custom
   # passes the components to Git's installer.
   New-WindowsPackage 'Git.Git' '--custom', '/COMPONENTS="gitlfs,assoc,assoc_sh"'
-  # The MSI: winget's default MSIX is per user, without remoting or all-users profiles.
-  New-WindowsPackage 'Microsoft.PowerShell' '--installer-type', 'wix'
+  # winget's default, the MSIX: PowerShell has no MSI from 7.7.0, so an MSI install can't be upgraded.
+  New-WindowsPackage 'Microsoft.PowerShell'
   New-WindowsPackage 'Microsoft.WindowsTerminal'
   New-WindowsPackage 'Starship.Starship'
   New-WindowsPackage 'DEVCOM.JetBrainsMonoNerdFont'

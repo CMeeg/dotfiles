@@ -43,7 +43,8 @@ For a machine set up before the scripts, which already has its own copies of the
 3. Check `pwsh ./install.ps1 -WhatIf`'s list of packages to install. A program installed outside winget that winget can't match to the list's id shows as one to install although it's there, and `install.ps1` would install a second copy: uninstall it first (e.g. a Chrome or WSL UI installed from their own sites)
 4. `pwsh ./install.ps1`, then sign out and in, so Windows Terminal picks up `PROJECTS_DIR`
 5. If Chocolatey is installed, from an **administrator** Windows PowerShell: `powershell -ExecutionPolicy Bypass -File .\windows\remove-chocolatey.ps1` previews what happens to each Chocolatey package (a package not in its plan is reported and left alone); then run it again with `-Apply`. It keeps Chocolatey's Python 3.15 until uv's Python is installed (`-ForcePython315` overrides), and plain JetBrains Mono until `-ForceJetBrainsMono` says GitKraken uses the Nerd Font
-6. `pwsh ./update.ps1`: upgrades the programs adopted from Chocolatey with winget, and removes Aspire's script install now that winget's Aspire is there
+6. If PowerShell 7 is the MSI (`(Get-Command pwsh).Source` is under `Program Files\PowerShell\7`), replace it with the MSIX, from an **administrator** Windows PowerShell with every PowerShell 7 window closed: `winget uninstall --id Microsoft.PowerShell --exact --source winget`, then `winget install --id Microsoft.PowerShell --exact --source winget`. Open a new terminal afterwards
+7. `pwsh ./update.ps1`: upgrades the programs adopted from Chocolatey with winget, and removes Aspire's script install now that winget's Aspire is there
 
 ## Manual setup (reference)
 
@@ -106,15 +107,16 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
 ### powershell and windows terminal
 
 * Install [PowerShell 7](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows)
-  * `winget install --id Microsoft.PowerShell --source winget --installer-type wix`
-  * `--installer-type wix` installs the MSI into `Program Files\PowerShell\7`. Without it, winget installs the MSIX package (its default since PowerShell 7.6.0), which is for one user only and can't set a `LocalMachine` execution policy or all-users profiles ([Install PowerShell on Windows](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows)). `update.ps1` passes `--installer-type wix` to `winget upgrade` too, as winget refuses an upgrade to a different installer type (`0x8A15008E`)
+  * `winget install --id Microsoft.PowerShell --source winget`
+  * This installs the MSIX package, for your user only, run through the `pwsh` app execution alias in `%LOCALAPPDATA%\Microsoft\WindowsApps`. From PowerShell 7.7.0 there is no MSI, so the MSIX is the one winget can keep up to date; it can't set a `LocalMachine` execution policy or all-users profiles, which these dotfiles don't use ([Install PowerShell on Windows](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows))
+  * A machine with the older MSI (in `Program Files\PowerShell\7`) can't be upgraded past 7.6 by winget, which refuses to change installer type (`0x8A15008E`) and finds no MSI for 7.7: replace it as in [Moving an existing Windows machine over](#moving-an-existing-windows-machine-over)
 * Windows Terminal comes with Windows 11; to install or update it
   * `winget install --id Microsoft.WindowsTerminal`
 * Install the JetBrainsMono Nerd Font (the Terminal, VS Code, GitKraken, the Herdr app and the prompt all use it; plain JetBrains Mono has no winget package and isn't needed)
   * Its family name is `JetBrainsMono Nerd Font`, but font pickers that list the older (GDI) name show it as `JetBrainsMono NF`, as the Terminal's and the Herdr app's settings do; either name works
   * Keep only one Nerd Fonts version installed: older v2 or per-user copies registered under the same family name mix with it and show the wrong icons
   * `winget install --id DEVCOM.JetBrainsMonoNerdFont`
-* Copy Windows Terminal config, with Windows Terminal closed (copy it from File Explorer, or from a Windows PowerShell window started from the Start menu)
+* Copy Windows Terminal config (Terminal applies it straight away, so it can stay open)
   * `windows-terminal/settings.json` -> `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json`
   * The repo keeps the file in Terminal's own format (4-space indents), as Terminal rewrites it that way
   * Its Debian profile is the repo's own (`wsl.exe -d Debian --cd ~/projects`), and `disabledProfileSources` stops Terminal adding its generated WSL and `docker-desktop` profiles (see [wsl](../wsl/README.md))

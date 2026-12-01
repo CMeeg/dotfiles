@@ -96,11 +96,11 @@ Describe 'winget packages' -Skip:(-not $IsWindows) {
   }
 
   It "passes a package's install arguments to winget upgrade too" {
-    $env:FAKE_WINGET_INSTALLED = 'Microsoft.PowerShell'
-    $powershell = @(Get-WindowsPackages | Where-Object Id -eq 'Microsoft.PowerShell')
-    $powershell.Count | Should -Be 1
-    Invoke-Captured { Update-WingetPackages $powershell } | Out-Null
-    Get-WingetCalls | Should -Contain 'upgrade --id Microsoft.PowerShell --exact --source winget --accept-package-agreements --accept-source-agreements --silent --installer-type wix'
+    $env:FAKE_WINGET_INSTALLED = 'Git.Git'
+    $git = @(Get-WindowsPackages | Where-Object Id -eq 'Git.Git')
+    $git.Count | Should -Be 1
+    Invoke-Captured { Update-WingetPackages $git } | Out-Null
+    Get-WingetCalls | Should -Contain 'upgrade --id Git.Git --exact --source winget --accept-package-agreements --accept-source-agreements --silent --custom /COMPONENTS="gitlfs,assoc,assoc_sh"'
   }
 
   It 'a failed upgrade warns with the id' {
@@ -147,11 +147,11 @@ Describe 'winget packages' -Skip:(-not $IsWindows) {
 }
 
 Describe 'Windows package list' {
-  It 'lists each id once, with Git, PowerShell and WSL UI installer arguments' {
+  It "lists each id once, with Git's and WSL UI's installer arguments and PowerShell's default installer" {
     $packages = @(Get-WindowsPackages)
     $packages.Id | Group-Object | Where-Object Count -gt 1 | Should -BeNullOrEmpty
     ($packages | Where-Object Id -eq 'Git.Git').Arguments | Should -Be @('--custom', '/COMPONENTS="gitlfs,assoc,assoc_sh"')
-    ($packages | Where-Object Id -eq 'Microsoft.PowerShell').Arguments | Should -Be @('--installer-type', 'wix')
+    ($packages | Where-Object Id -eq 'Microsoft.PowerShell').Arguments | Should -BeNullOrEmpty
     ($packages | Where-Object Id -eq 'OctasoftLtd.WSLUI').Arguments | Should -Be @('--skip-dependencies')
     foreach ($id in 'astral-sh.uv', 'OpenJS.NodeJS.LTS', 'Schniz.fnm', 'pnpm.pnpm', 'jqlang.jq', 'DEVCOM.JetBrainsMonoNerdFont', 'Microsoft.Aspire', 'OctasoftLtd.WSLUI') {
       $packages.Id | Should -Contain $id

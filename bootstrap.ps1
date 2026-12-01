@@ -27,12 +27,14 @@ function Write-Status { param([string]$Message) Write-Host "$esc[0;36m$bullet $M
 function Write-Ok { param([string]$Message) Write-Host "$esc[0;32m  $check $Message$esc[0m" }
 function Write-Warn { param([string]$Message) Write-Host "$esc[1;33m  ! $Message$esc[0m" }
 
-# PATH first, then where the MSI installs it: this process's PATH predates an install made a moment ago.
+# PATH first, then the MSIX's app execution alias, then where an MSI install puts it: this process's PATH
+# predates an install made a moment ago.
 function Find-Pwsh {
   $command = Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($command) { return $command.Source }
-  $installed = Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe'
-  if (Test-Path -LiteralPath $installed) { return $installed }
+  foreach ($installed in (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\pwsh.exe'), (Join-Path $env:ProgramFiles 'PowerShell\7\pwsh.exe')) {
+    if (Test-Path -LiteralPath $installed) { return $installed }
+  }
   $null
 }
 
@@ -44,8 +46,7 @@ if (-not $pwsh) {
     Write-Warn "winget isn't installed $dash install App Installer from the Microsoft Store, then run this script again"
     exit 1
   }
-  # The MSI (wix): winget's default MSIX is per user, without remoting or all-users profiles.
-  winget install --id Microsoft.PowerShell --exact --source winget --installer-type wix --accept-package-agreements --accept-source-agreements
+  winget install --id Microsoft.PowerShell --exact --source winget --accept-package-agreements --accept-source-agreements
   if ($LASTEXITCODE -ne 0) {
     Write-Warn "winget couldn't install PowerShell 7 (exit code $LASTEXITCODE)"
     exit 1
