@@ -6,7 +6,7 @@
   "theme": "dracula",
   "font_ligatures": true,
   "minimum_contrast": 1,
-  "ui_font": "JetBrains Mono",
-  "font": "JetBrainsMono Nerd Font",
+  "ui_font": "JetBrainsMono NF",
+  "font": "JetBrainsMono NF",
   "telemetry": false
 }

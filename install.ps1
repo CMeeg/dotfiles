@@ -167,6 +167,9 @@ function Install-UvPython {
   }
   Invoke-Step 'uv python install --default --preview-features python-install-default'
   Write-Ok 'The latest Python is installed'
+  if ($IsWindows -and (Test-PythonStoreAlias)) {
+    Write-Warn "python runs the Microsoft Store's alias, not uv's Python — turn off the python.exe and python3.exe app execution aliases (see windows/README.md)"
+  }
 }
 
 # On Windows, winget installs pnpm (Windows' package list).

@@ -29,6 +29,8 @@ indent_size = 2
 indent_style = space
 indent_size = 2
 
-# Windows Terminal rewrites its settings file with 4-space indents, so the repo copy keeps its format.
+# Windows Terminal rewrites its settings file in its own layout (4-space indents, each opening bracket on its own
+# line, no final newline), so the repo copy keeps that layout and a save from Terminal's settings isn't a change.
 [windows-terminal/settings.json]
 indent_size = 4
+insert_final_newline = false

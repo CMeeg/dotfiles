@@ -157,6 +157,23 @@ Describe 'Windows tools' -Skip:(-not $IsWindows) {
     }
   }
 
+  Context 'Python' {
+    It 'Test-PythonStoreAlias is true when python resolves to the WindowsApps alias' {
+      New-Item -ItemType Directory -Path "$tmp/Microsoft/WindowsApps" | Out-Null
+      Set-Content -LiteralPath "$tmp/Microsoft/WindowsApps/python.exe" -Value ''
+      $env:PATH = "$tmp\Microsoft\WindowsApps;$env:PATH"
+      Test-PythonStoreAlias | Should -BeTrue
+    }
+
+    It "Test-PythonStoreAlias is false when python is uv's" {
+      New-Item -ItemType Directory -Path "$tmp/Microsoft/WindowsApps", "$tmp/.local/bin" | Out-Null
+      Set-Content -LiteralPath "$tmp/Microsoft/WindowsApps/python.exe" -Value ''
+      Set-Content -LiteralPath "$tmp/.local/bin/python.exe" -Value ''
+      $env:PATH = "$tmp\.local\bin;$tmp\Microsoft\WindowsApps;$env:PATH"
+      Test-PythonStoreAlias | Should -BeFalse
+    }
+  }
+
   Context 'installers' {
     It 'Install-ClaudeCodeWindows, Install-HerdrWindows and Install-HerdrApp skip what is installed' {
       Mock Test-Path -ModuleName WindowsTools -ParameterFilter { $LiteralPath -like '*herdr-app.exe' } { $true }

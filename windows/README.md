@@ -110,7 +110,9 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
   * `--installer-type wix` installs the MSI into `Program Files\PowerShell\7`. Without it, winget installs the MSIX package (its default since PowerShell 7.6.0), which is for one user only and can't set a `LocalMachine` execution policy or all-users profiles ([Install PowerShell on Windows](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows)). `update.ps1` passes `--installer-type wix` to `winget upgrade` too, as winget refuses an upgrade to a different installer type (`0x8A15008E`)
 * Windows Terminal comes with Windows 11; to install or update it
   * `winget install --id Microsoft.WindowsTerminal`
-* Install the JetBrainsMono Nerd Font (the Terminal, VS Code, GitKraken and the prompt all use it; plain JetBrains Mono has no winget package and isn't needed)
+* Install the JetBrainsMono Nerd Font (the Terminal, VS Code, GitKraken, the Herdr app and the prompt all use it; plain JetBrains Mono has no winget package and isn't needed)
+  * Its family name is `JetBrainsMono Nerd Font`, but font pickers that list the older (GDI) name show it as `JetBrainsMono NF`, as the Terminal's and the Herdr app's settings do; either name works
+  * Keep only one Nerd Fonts version installed: older v2 or per-user copies registered under the same family name mix with it and show the wrong icons
   * `winget install --id DEVCOM.JetBrainsMonoNerdFont`
 * Copy Windows Terminal config, with Windows Terminal closed (copy it from File Explorer, or from a Windows PowerShell window started from the Start menu)
   * `windows-terminal/settings.json` -> `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json`
@@ -137,6 +139,7 @@ Run the `winget install` commands in an ordinary terminal; an installer that ins
 * Install Python, the latest 3.x (Claude Code uses `python`; see [Claude Code → Windows](../claude/README.md#windows))
   * Install [uv](https://docs.astral.sh/uv/), which installs and updates Python the same way on Windows and Linux: `winget install --id astral-sh.uv`
   * In a new terminal: `uv python install --default --preview-features python-install-default` - the latest Python; uv puts its Python executables in `%USERPROFILE%\.local\bin`, and `--default` (which uv calls experimental, hence `--preview-features python-install-default` to turn its warning off) adds plain `python` and `python3` ones *(uv's docs don't say whether that includes `python.exe` on Windows: check `python --version` afterwards)*; `uv python upgrade` updates it to the latest patch later
+  * Turn off the Store's `python.exe` and `python3.exe` aliases (Settings → Apps → Advanced app settings → App execution aliases, the two "App Installer" entries): they sit in `%LOCALAPPDATA%\Microsoft\WindowsApps`, which comes before `%USERPROFILE%\.local\bin` on the user `PATH`, so while they're on, `python` only offers the Microsoft Store. `install.ps1` warns when they're on
   * The per-version installers (`Python.Python.3.<minor>`) aren't made for Python 3.16 or later ([Using Python on Windows](https://docs.python.org/3/using/windows.html)), so they're not used
 * Install the .NET SDK of each major version in active support ([.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core); the scripts read the list from .NET's [`releases-index.json`](https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json): .NET 10 and 11 on 2026-11-29); install an older SDK only when a project needs it
   * `winget install --id Microsoft.DotNet.SDK.<major>`, e.g. `Microsoft.DotNet.SDK.10`

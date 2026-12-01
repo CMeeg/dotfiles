@@ -124,6 +124,18 @@ function Update-Ruby {
   }
 }
 
+# ---------- Python ----------
+
+# Windows' App Installer adds python.exe and python3.exe aliases to %LOCALAPPDATA%\Microsoft\WindowsApps that only
+# offer the Microsoft Store. That folder usually comes before ~\.local\bin on the user PATH, so while the aliases
+# are on, python doesn't run uv's Python.
+function Test-PythonStoreAlias {
+  [OutputType([bool])]
+  param()
+  $python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  [bool]($python -and $python.Source -like '*\Microsoft\WindowsApps\*')
+}
+
 # ---------- fnm and VS Code ----------
 
 # winget's Node LTS is the system Node, which programs started outside a shell need on PATH; fnm only steps in
@@ -205,4 +217,4 @@ function Install-HerdrApp {
 }
 
 Export-ModuleMember -Function Get-SupportedDotnetMajors, Install-DotnetSdks, Update-DotnetSdks, Get-LatestRubyId, Install-Ruby,
-  Update-Ruby, Set-FnmDefaultSystem, Install-VsCodeExtensions, Install-ClaudeCodeWindows, Install-HerdrWindows, Install-HerdrApp
+  Update-Ruby, Test-PythonStoreAlias, Set-FnmDefaultSystem, Install-VsCodeExtensions, Install-ClaudeCodeWindows, Install-HerdrWindows, Install-HerdrApp

@@ -1,15 +1,18 @@
 {
     "$help": "https://aka.ms/terminal-documentation",
     "$schema": "https://aka.ms/terminal-profiles-schema",
-    "actions": [
+    "actions":
+    [
         {
-            "command": {
+            "command":
+            {
                 "action": "closeTab"
             },
             "id": "User.closeTab.0"
         },
         {
-            "command": {
+            "command":
+            {
                 "action": "sendInput",
                 "input": "\u001b[13;2u"
             },
@@ -20,10 +23,12 @@
     "copyFormatting": "none",
     "copyOnSelect": false,
     "defaultProfile": "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
-    "disabledProfileSources": [
+    "disabledProfileSources":
+    [
         "Windows.Terminal.Wsl"
     ],
-    "keybindings": [
+    "keybindings":
+    [
         {
             "id": "Terminal.CopyToClipboard",
             "keys": "ctrl+c"
@@ -41,24 +46,28 @@
             "keys": "alt+shift+d"
         },
         {
-            "id": "User.closeTab.0",
-            "keys": "ctrl+w"
-        },
-        {
             "id": "User.sendInput.ShiftEnterCustom",
             "keys": "shift+enter"
+        },
+        {
+            "id": "User.closeTab.0",
+            "keys": "ctrl+w"
         }
     ],
-    "newTabMenu": [
+    "newTabMenu":
+    [
         {
             "type": "remainingProfiles"
         }
     ],
-    "profiles": {
-        "defaults": {
+    "profiles":
+    {
+        "defaults":
+        {
             "adjustIndistinguishableColors": "indexed",
             "colorScheme": "Dracula",
-            "font": {
+            "font":
+            {
                 "face": "JetBrainsMono Nerd Font",
                 "size": 14
             },
@@ -66,7 +75,8 @@
             "startingDirectory": "%PROJECTS_DIR%",
             "useAcrylic": true
         },
-        "list": [
+        "list":
+        [
             {
                 "guid": "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
                 "hidden": false,
@@ -99,7 +109,8 @@
             }
         ]
     },
-    "schemes": [
+    "schemes":
+    [
         {
             "background": "#1E1F29",
             "black": "#000000",
