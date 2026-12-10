@@ -83,13 +83,13 @@
 
 The agent prepares each command and records results in this plan's Addenda and the spec's Basis.
 
-- [ ] **Step 1: Personal laptop (Windows).** `pwsh ./sync.ps1 -NoPull`. `~/.claude/settings.json` is a conflict: take the repo's version and keep the local herdr `SessionStart` hook and GitKraken's plugin and marketplace, then ignore (`i`) as before. Undo: the old file is in `%LOCALAPPDATA%\dotfiles\backup`.
-- [ ] **Step 2: Check it, in a new session.**
-  - `claude plugin list --json`: the six on-everywhere plugins are `@cmeeg`, user scope, enabled, read from the clone (`readFromFolder` under `…/.dotfiles/claude/plugins/`); the other three aren't installed. If the six aren't installed, run `claude plugin install <plugin>@cmeeg` for each and record it (spec Basis's unverified row).
+- [x] **Step 1: Personal laptop (Windows).** `pwsh ./sync.ps1 -NoPull`. `~/.claude/settings.json` is a conflict: take the repo's version and keep the local herdr `SessionStart` hook and GitKraken's plugin and marketplace, then ignore (`i`) as before. Undo: the old file is in `%LOCALAPPDATA%\dotfiles\backup`.
+- [x] **Step 2: Check it, in a new session.** Personal laptop: all passed on 2026-12-10; opencode is checked in Step 3, as its config only syncs on Linux.
+  - `claude plugin list --json`: the six on-everywhere plugins are `@cmeeg`, user scope, enabled, read from the clone (`readFromFolder` under `…/.dotfiles/claude/plugins/`); the other three aren't installed. If the six aren't installed, run `claude plugin install <plugin>@cmeeg` for each and record it (spec Basis's unverified row). The CLI only lists them once the first session after sync has ended, though `/plugin` shows them in that session.
   - `claude plugin marketplace list`: `cmeeg` is a folder at the clone.
   - The session-status row rotates every 30 seconds (its option moved to the new id).
   - In a project that uses Next.js: `claude plugin install nextjs@cmeeg --scope local`; a session there lists `nextjs:` skills, a session in another folder doesn't.
-  - opencode still lists the skills.
+  - opencode still lists the skills (in WSL, Step 3: opencode's config has only a Linux target).
 - [ ] **Step 3: WSL.** After the developer pushes and pulls in the WSL clone, the same sync (`~/.local/state/dotfiles/backup` for the undo) and Step 2's checks.
 - [ ] **Step 4: Work laptop**, when it next syncs: Step 1 and Step 2.
 - [ ] **Step 5:** Update the spec's Basis rows from Unverified to Verified, or record what was different and correct the spec and README.
