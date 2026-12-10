@@ -67,17 +67,17 @@
 
 ### Task 2: Docs
 
-**Files:** modify `claude/README.md` (the Windows "Settings" bullets, the "Config" example, "Skills", "Local plugins"), `AGENTS.md`.
+**Files:** modify `claude/README.md` (the Windows "Settings" bullets, the "Config" example, "Skills", "Local plugins", "Status line"), `AGENTS.md`, `lib/Manifest.psm1` (a comment), `opencode/README.md`.
 
-- [ ] **Step 1: `claude/README.md`.**
+- [x] **Step 1: `claude/README.md`.**
   - "Settings" (Windows): the skills bullet says the plugins load from the clone as the `cmeeg` marketplace, declared as a folder at `@DOTFILES@`, so `git pull` picks up changes; the link to "Local plugins" follows that section's new name.
   - "Config" example: drop the `env` block; show `extraKnownMarketplaces.cmeeg` with a comment.
   - "Skills": new skills go in `claude/plugins/<plugin>/skills/<name>/SKILL.md`; a new plugin also needs an entry in `.claude-plugin/marketplace.json` (the test fails until it has one), a decision on whether it's on everywhere (`enabledPlugins` in `claude/settings.json`), and its `skills/` folder in `opencode/opencode.jsonc`.
   - Rename "Local plugins" to "My plugins" and cover: which are on everywhere and which per project, and why; turning one on in a project for yourself (`claude plugin install <plugin>@cmeeg --scope local`, written to the project's `.claude/settings.local.json`) or off (`"<plugin>@cmeeg": false`); working on a plugin (edits apply at the next session or `/reload-plugins`; the folder declaration wins in shared projects; `claude --plugin-dir <path>` for one session; a throwaway `CLAUDE_CONFIG_DIR` to see what others get); the generated `.claude-plugin/types/` note, kept.
   - New "Using these plugins in a shared project" for whoever sets it up and their collaborators: `claude plugin marketplace add CMeeg/dotfiles --sparse .claude-plugin claude/plugins --scope project`, then `claude plugin install <plugin>@cmeeg --scope project`, and commit `.claude/settings.json`; each collaborator runs the install once per clone (a session started with `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` adds the marketplace if it isn't added yet); updating with `claude plugin marketplace update cmeeg` and `claude plugin update <plugin>@cmeeg`; and that `claude plugin marketplace remove cmeeg` deletes the declaration from the committed settings.
-- [ ] **Step 2: `AGENTS.md`.** The "Only commit hand-written Claude Code config" bullet: `claude/plugins/` in place of `local-plugins/`, and the last sentence becomes: `claude/plugins` isn't in `dotfiles.json`: Claude Code loads it from the repo as the `cmeeg` marketplace (`.claude-plugin/marketplace.json`, which lists every plugin; a new plugin needs an entry there), and opencode through its `skills` list. Add to the intro's placeholder sentence that the marketplace name `cmeeg` is the exception.
-- [ ] **Step 3: Verify.** The search from Task 1 Step 5 finds nothing outside records. Every command in the README matches the spec's Basis.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Step 2: `AGENTS.md`.** The "Only commit hand-written Claude Code config" bullet: `claude/plugins/` in place of `local-plugins/`, and the last sentence becomes: `claude/plugins` isn't in `dotfiles.json`: Claude Code loads it from the repo as the `cmeeg` marketplace (`.claude-plugin/marketplace.json`, which lists every plugin; a new plugin needs an entry there), and opencode through its `skills` list. Add to the intro's placeholder sentence that the marketplace name `cmeeg` is the exception, with the GitHub repo in the commands for using it (the Global Constraints' exception). The "local plugin" wording elsewhere (`AGENTS.md`'s placeholder bullet, `lib/Manifest.psm1`'s `@DOTFILES@` comment, `opencode/README.md`) changes to match.
+- [x] **Step 3: Verify.** The search from Task 1 Step 5 finds nothing outside records. Every command in the README matches the spec's Basis.
+- [ ] **Checkpoint:** the developer reviews and commits (left for the developer).
 
 ### Task 3: The live switch (the developer's runs)
 

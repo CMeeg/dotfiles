@@ -99,7 +99,7 @@ function ConvertTo-HomePlaceholder {
   ConvertTo-PathToken $Text $HomeDir '@HOME@'
 }
 
-# @DOTFILES@ is the clone's own path, for config that points into the repo (e.g. local plugin folders).
+# @DOTFILES@ is the clone's own path, for config that points into the repo (e.g. the plugin marketplace).
 function Expand-Placeholders {
   [OutputType([string])]
   param(

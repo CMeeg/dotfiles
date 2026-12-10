@@ -51,8 +51,8 @@ Sync applies `settings.json` and `CLAUDE.md` on Windows as on Linux (see [Dotfil
 
 * The Windows clone of the dotfiles repo is at `%USERPROFILE%\.dotfiles`, so `~/.dotfiles` is the same path on both. It's a separate clone from WSL's: work on Windows from this one, not from the WSL copy through `\\wsl.localhost\<distro>\...`.
 * Hooks stay out of the repo, as they run OS-specific commands. The `SessionStart` hook comes from [herdr](https://herdr.dev): `herdr integration install claude`, which the setup actions run when the hook is missing, adds one that suits the OS (a bash script in WSL, a PowerShell script on Windows).
-* Skills need no copying: they're all in local plugins, which `CLAUDE_CODE_PLUGIN_DIRS` loads straight from the repo clone, so `git pull` picks up changes. The repo's `settings.json` writes the clone's path as `@DOTFILES@`, which sync fills in on each OS (with forward slashes on Windows, e.g. `C:/Users/<user>/.dotfiles/claude/local-plugins`).
-* Then follow the [Theme](#theme), [Config](#config), [Plugins](#plugins) and [Local plugins](#local-plugins) steps below, the same as on Linux.
+* Skills need no copying: they're all in my plugins, which Claude Code loads from the repo clone as the `cmeeg` marketplace, so `git pull` picks up changes. The repo's `settings.json` declares the marketplace as a folder at `@DOTFILES@`, which sync fills in on each OS (with forward slashes on Windows, e.g. `C:/Users/<user>/.dotfiles`).
+* Then follow the [Theme](#theme), [Config](#config), [Plugins](#plugins) and [My plugins](#my-plugins) steps below, the same as on Linux.
 
 ### Dotfiles
 
@@ -101,8 +101,10 @@ These are config settings I have changed from the default:
   "awaySummaryEnabled": false, // The recaps seemed too eager to display for me and you can always ask for a `/recap`
   "askUserQuestionTimeout": "never", // If a question is asked then I want to see it!
   "feedbackDrafts": "quiet", // The feedback "notice" can get in the way so this shows there is feedback to give in the footer instead that you can access with `/feedback`
-  "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "@DOTFILES@/claude/local-plugins" // My local plugins from this repo; sync fills in the clone's path
+  "extraKnownMarketplaces": {
+    "cmeeg": {
+      "source": { "source": "directory", "path": "@DOTFILES@" } // My plugins, read in place from this repo; sync fills in the clone's path
+    }
   }
 }
 ```
@@ -119,22 +121,59 @@ If Context7 has been added to your claude.ai account, Claude Code installs it fo
 
 ### Skills
 
-My skills are all in [local plugins](#local-plugins), grouped by when I'd reach for them. To add one, create `claude/local-plugins/<plugin>/skills/<name>/SKILL.md`; for a new plugin, add its `skills/` folder to `skills` in `opencode/opencode.jsonc` too, written as `@DOTFILES@/claude/local-plugins/<plugin>/skills`. `~/.claude/skills/synced/` holds skills Claude Code syncs down from claude.ai; it's managed by Claude Code and isn't in the repo.
+My skills are all in [my plugins](#my-plugins), grouped by when I'd reach for them. To add one, create `claude/plugins/<plugin>/skills/<name>/SKILL.md`.
 
-### Local plugins
+A new plugin also needs:
 
-My own plugins live in `claude/local-plugins/<name>/`, each grouping related skills, hooks and mods (a mod is a plugin that changes Claude Code's interface, e.g. the status line, footer or panels).
+* an entry in `.claude-plugin/marketplace.json` (`{ "name": "<plugin>", "source": "./claude/plugins/<plugin>" }`): Claude Code can't load a plugin the marketplace doesn't list, and `tests/Plugins.Tests.ps1` fails until it's there
+* a decision on whether it's on everywhere: if so, add `"<plugin>@cmeeg": true` to `enabledPlugins` in `claude/settings.json`
+* its `skills/` folder in `skills` in `opencode/opencode.jsonc`, written as `@DOTFILES@/claude/plugins/<plugin>/skills`
 
-Claude Code loads every plugin in that folder straight from the repo through `env.CLAUDE_CODE_PLUGIN_DIRS` (`@DOTFILES@/claude/local-plugins` in the repo; sync writes the clone's real path), and calls their skills `<plugin>:<skill>` (e.g. `workflow:implement-plan`). The plugins load from the clone itself, so edits land in the repo with no copying.
+`~/.claude/skills/synced/` holds skills Claude Code syncs down from claude.ai; it's managed by Claude Code and isn't in the repo.
 
-The manifest (`dotfiles.json`) doesn't list the folder, so sync doesn't copy it into `~/.claude/`: Claude Code loads it from the repo instead. When Claude Code loads a plugin with a hooks module (e.g. a mod), it writes generated type files into the plugin's `.claude-plugin/types/`; that folder ignores itself in git.
+### My plugins
+
+My own plugins live in `claude/plugins/<name>/`, each grouping related skills, hooks and mods (a mod is a plugin that changes Claude Code's interface, e.g. the status line, footer or panels). The repo is a marketplace named `cmeeg`: `.claude-plugin/marketplace.json` lists every plugin, so each one's id is `<plugin>@cmeeg` (e.g. `nextjs@cmeeg`), and Claude Code calls its skills `<plugin>:<skill>` (e.g. `workflow:implement-plan`).
+
+`claude/settings.json` declares the marketplace as a folder (`extraKnownMarketplaces.cmeeg`, at `@DOTFILES@`; sync writes the clone's real path). Claude Code reads a folder marketplace's plugins in place, so edits land in the repo with no copying, and the manifest (`dotfiles.json`) doesn't list the folder.
+
+Which plugins are on:
+
+* **Everywhere:** `workflow`, `writing`, `engineering`, `herdr`, `session-status` and `dev-proxy`, turned on in `enabledPlugins` in `claude/settings.json`. Claude Code installs them at the first session after sync, with no install command (if one is missing, `claude plugin install <plugin>@cmeeg` installs it).
+* **Per project:** `typescript`, `nextjs` and `aspire` only apply to some projects. Each loaded skill's description is in every session's context, and a skill can trigger where it doesn't belong, so they're off unless a project turns them on.
+
+To turn a plugin on in a project just for yourself, run `claude plugin install <plugin>@cmeeg --scope local` in it, which writes to the project's `.claude/settings.local.json`. To turn an everywhere plugin off in a project, add `"<plugin>@cmeeg": false` to `enabledPlugins` in the project's `.claude/settings.local.json`.
+
+Working on a plugin:
+
+* Edits take effect at the next session, or straight away with `/reload-plugins`.
+* On my machines the folder declaration wins over a project's GitHub one (see [Using these plugins in a shared project](#using-these-plugins-in-a-shared-project)), so every project, shared or not, uses the working copy.
+* `claude --plugin-dir <path>` loads a working copy of one plugin for one session, in place of the installed one.
+* To see what others get, run Claude Code with `CLAUDE_CONFIG_DIR` set to a throwaway folder.
+
+When Claude Code loads a plugin with a hooks module (e.g. a mod), it writes generated type files into the plugin's `.claude-plugin/types/`; that folder ignores itself in git.
+
+### Using these plugins in a shared project
+
+Anyone can use these plugins in a project from GitHub. The marketplace follows `main` and has no version numbers: each commit is a new version.
+
+Whoever sets up the project runs these in it, then commits `.claude/settings.json`:
+
+* `claude plugin marketplace add CMeeg/dotfiles --sparse .claude-plugin claude/plugins --scope project`: declares the marketplace in the project's settings, cloning only the marketplace file and the plugins
+* `claude plugin install <plugin>@cmeeg --scope project` for each plugin the project uses
+
+Each collaborator then runs `claude plugin install <plugin>@cmeeg --scope project` once per clone, for each plugin. A session started with `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` adds the marketplace first if it isn't added yet.
+
+To pick up new commits, run `claude plugin marketplace update cmeeg` then `claude plugin update <plugin>@cmeeg`; a new session alone doesn't.
+
+`claude plugin marketplace remove cmeeg` deletes the marketplace's declaration from the project's committed `.claude/settings.json` and uninstalls its plugins, so commit that change only if the project is meant to stop using them.
 
 ### Status line
 
 The status line is split between two places:
 
 * `statusLine` in `settings.json` prints the folder and git branch in the row above the prompt footer. It runs in bash and needs `jq` on the `PATH` (on Windows, Git Bash and `winget install jqlang.jq`).
-* The `session-status` local plugin replaces the footer's hint line with the context window as a bar, the 5-hour and weekly subscription usage, and the model and effort. `[+]` beside the bar shows the bar's colour key and `[-]` hides it again. Its `display` and `rotateSeconds` options are in `/config`, as `pluginConfigs` in `settings.json`. It adapts [Context Bar](https://statuslin.es/mods/context-bar) and [Sub Meter](https://statuslin.es/mods/sub-meter), both MIT licensed.
+* The `session-status` plugin replaces the footer's hint line with the context window as a bar, the 5-hour and weekly subscription usage, and the model and effort. `[+]` beside the bar shows the bar's colour key and `[-]` hides it again. Its `display` and `rotateSeconds` options are in `/config`, as `pluginConfigs` in `settings.json`. It adapts [Context Bar](https://statuslin.es/mods/context-bar) and [Sub Meter](https://statuslin.es/mods/sub-meter), both MIT licensed.
 
 ### Tips
 

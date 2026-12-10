@@ -38,7 +38,7 @@ This repo's config (applied by `sync.ps1`) is already in native V2 shape, so on 
    - Models and credentials still load (same auth)
    - MCP servers connect: chrome-devtools, microsoft-learn
    - superpowers' skills resolve
-   - the local plugins' skills resolve (each plugin's `skills/` folder is listed under `skills` in `opencode.jsonc`)
+   - the Claude Code plugins' skills resolve (each plugin's `skills/` folder is listed under `skills` in `opencode.jsonc`)
    - Ask superpowers: "Tell me about your superpowers"
 
 ### herdr integration (V2)
