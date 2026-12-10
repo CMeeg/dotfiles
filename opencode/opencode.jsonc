@@ -4,14 +4,14 @@
     "superpowers@git+https://github.com/obra/superpowers.git"
   ],
   "skills": [
-    "@DOTFILES@/claude/local-plugins/workflow/skills",
-    "@DOTFILES@/claude/local-plugins/writing/skills",
-    "@DOTFILES@/claude/local-plugins/engineering/skills",
-    "@DOTFILES@/claude/local-plugins/typescript/skills",
-    "@DOTFILES@/claude/local-plugins/aspire/skills",
-    "@DOTFILES@/claude/local-plugins/nextjs/skills",
-    "@DOTFILES@/claude/local-plugins/herdr/skills",
-    "@DOTFILES@/claude/local-plugins/dev-proxy/skills"
+    "@DOTFILES@/claude/plugins/workflow/skills",
+    "@DOTFILES@/claude/plugins/writing/skills",
+    "@DOTFILES@/claude/plugins/engineering/skills",
+    "@DOTFILES@/claude/plugins/typescript/skills",
+    "@DOTFILES@/claude/plugins/aspire/skills",
+    "@DOTFILES@/claude/plugins/nextjs/skills",
+    "@DOTFILES@/claude/plugins/herdr/skills",
+    "@DOTFILES@/claude/plugins/dev-proxy/skills"
   ],
   "mcp": {
     "servers": {

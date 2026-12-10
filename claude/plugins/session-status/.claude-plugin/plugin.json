@@ -1,6 +1,5 @@
 {
   "name": "session-status",
-  "version": "0.1.0",
   "description": "Model and effort, the context window as a bar, and subscription usage under the prompt",
   "author": { "name": "Chris Meagher" },
   "types": "./types/index.d.ts",

@@ -1,8 +1,5 @@
 {
   "respectGitignore": false,
-  "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "@DOTFILES@/claude/local-plugins"
-  },
   "permissions": {
     "deny": [
       "Read(**/.env.local)",
@@ -34,7 +31,13 @@
     "superpowers@claude-plugins-official": true,
     "dracula@claude-themes": true,
     "chrome-devtools-mcp@claude-plugins-official": true,
-    "context7@anthropic-plugin-directory": true
+    "context7@anthropic-plugin-directory": true,
+    "workflow@cmeeg": true,
+    "writing@cmeeg": true,
+    "engineering@cmeeg": true,
+    "herdr@cmeeg": true,
+    "session-status@cmeeg": true,
+    "dev-proxy@cmeeg": true
   },
   "extraKnownMarketplaces": {
     "storyblok": {
@@ -54,13 +57,19 @@
         "source": "github",
         "repo": "cloudflare/skills"
       }
+    },
+    "cmeeg": {
+      "source": {
+        "source": "directory",
+        "path": "@DOTFILES@"
+      }
     }
   },
   "feedbackDrafts": "quiet",
   "awaySummaryEnabled": false,
   "askUserQuestionTimeout": "never",
   "pluginConfigs": {
-    "session-status@inline": {
+    "session-status@cmeeg": {
       "options": {
         "rotateSeconds": 30
       }

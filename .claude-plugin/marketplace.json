@@ -1,0 +1,16 @@
+{
+  "name": "cmeeg",
+  "owner": { "name": "Chris Meagher" },
+  "description": "Claude Code skills and mods for agent workflows, writing and engineering, and for tools such as TypeScript, Next.js and Aspire",
+  "plugins": [
+    { "name": "aspire", "source": "./claude/plugins/aspire" },
+    { "name": "dev-proxy", "source": "./claude/plugins/dev-proxy" },
+    { "name": "engineering", "source": "./claude/plugins/engineering" },
+    { "name": "herdr", "source": "./claude/plugins/herdr" },
+    { "name": "nextjs", "source": "./claude/plugins/nextjs" },
+    { "name": "session-status", "source": "./claude/plugins/session-status" },
+    { "name": "typescript", "source": "./claude/plugins/typescript" },
+    { "name": "workflow", "source": "./claude/plugins/workflow" },
+    { "name": "writing", "source": "./claude/plugins/writing" }
+  ]
+}

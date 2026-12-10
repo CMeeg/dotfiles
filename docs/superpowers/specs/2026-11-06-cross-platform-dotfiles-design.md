@@ -58,7 +58,7 @@ The work happens in stages. Stages 0 and 1 are designed in detail here.
 - **Retired tools (confirmed):** OpenDesign and Bun, plus the superpowers clone and the `agents` stow package, which are replaced rather than dropped (see Stage 0). opencode **stays**. All of these happen in Stage 0; Stage 1 only adds the stow retirement.
 - **GitKraken's settings stay manual.** Editing its profile file would be an unofficial workaround, so it was rejected.
 - **Directory entries manage the whole folder** (e.g. all of a skills folder), so files that other tools add there show up as new local files until excluded in the manifest. Since 2026-11-08 no Stage 1 entry uses this (`claude/.claude/skills` and `opencode/.config/opencode/commands` were removed from the repo), but the user chose to keep directory entries in Stage 1, covered by the sync tests, for folders added later.
-- **Skills live in local plugins** (2026-11-08; supersedes Stage 0 step 4's `claude/.claude/skills`). All skills are in `claude/.claude/local-plugins/<plugin>/skills/`, which Claude Code loads from the repo via `CLAUDE_CODE_PLUGIN_DIRS` and opencode via the `skills` list in `opencode.jsonc`. Neither copies them into home, so they aren't in the manifest.
+- **Skills live in local plugins** (2026-11-08; supersedes Stage 0 step 4's `claude/.claude/skills`). All skills are in `claude/.claude/local-plugins/<plugin>/skills/`, which Claude Code loads from the repo via `CLAUDE_CODE_PLUGIN_DIRS` and opencode via the `skills` list in `opencode.jsonc`. Neither copies them into home, so they aren't in the manifest. *Superseded for Claude Code on 2026-12-10 by [Claude Code plugins as a marketplace](#claude-code-plugins-as-a-marketplace-decided-2026-12-10): the plugins move to `claude/plugins/`, and Claude Code loads them as a marketplace in place of `CLAUDE_CODE_PLUGIN_DIRS`, turning some on everywhere and the rest per project.*
 - Stage order as above.
 - **Herdr desktop app alongside the TUI** (2026-11-08). The Windows Herdr app manages agents in WSL by connecting to the distro over SSH (sshd on `127.0.0.1:2222`, key login only). This was tested by hand and works: agent status, notifications, and reconnecting after `wsl --shutdown`. sshd was chosen over herdr-core's `--via wsl.exe` option. Tested on 2026-11-09, the Windows herdr-core (0.1.19) rejects every `--via` command, even the example from its own help, with `bad command "…": one line, run by sh here`, while the Linux build accepts the same command, so SSH is the only way to connect for now. The herdr TUI and its Claude/opencode integrations **stay** for now; retiring the TUI is a later decision. Until each stage automates them, the steps are written down as manual steps in `linux/README.md` and `windows/README.md`.
 - **Herdr app mods work on both machines** (2026-11-09). The user works on projects both in WSL and on the Windows host, so any Herdr app mod taken on has to work for terminals on both: the Windows computer running the app, and `debian-wsl` connected over SSH (including Windows paths such as `C:\Users\...`).
@@ -369,6 +369,45 @@ Design pass started 2026-11-29, from the two Stage 2 records ([personal laptop](
 | winget's `--custom` keeps Git's components across upgrades | Partly verified | Personal laptop, 2026-12-01, after `update.ps1`: Git 2.56.1's installer record lists `gitlfs,assoc,assoc_sh`, `git lfs` works, `.sh` opens with Git Bash and the `.git*` files are text files. Git was adopted from Chocolatey, so whether winget's `--custom` set these rather than kept them isn't shown |
 | WSL's own Terminal profile GUID is stable | Unverified | the work laptop's migration run |
 | Reverses: the Stage 1 call to keep the stow layout; the 2026-11-27 decision to keep plain JetBrains Mono; the same day's Python install manager choice | Flagged | each confirmed by the user on 2026-11-29 |
+
+## Claude Code plugins as a marketplace (decided 2026-12-10)
+
+Supersedes "Skills live in local plugins" (Decisions) for Claude Code, and the `CLAUDE_CODE_PLUGIN_DIRS` value described in the Stage 1 and Stage 3 sections, which record what those stages built.
+
+**Why:** `CLAUDE_CODE_PLUGIN_DIRS` loads every plugin in every session, but some (TypeScript, Next.js, Aspire) only apply to some projects. Each loaded skill's description is in every session's context, and a skill can trigger where it doesn't belong. Other people may also want to use the plugins in projects they share with the owner, which a path on the owner's machine can't give them.
+
+**Decisions:**
+
+- **The repo is a marketplace named `cmeeg`**, so plugin ids are `<plugin>@cmeeg` (e.g. `nextjs@cmeeg`). The owner chose their username, the usual pattern for a personal marketplace. It's an exception to `AGENTS.md`'s rule that usernames appear only in records and author metadata: the name is part of every plugin id, so it appears in settings and docs wherever an id does.
+- **Its file is `.claude-plugin/marketplace.json` at the repo root**, the place a GitHub source reads by default. It lists every plugin with a relative source (`./claude/plugins/<name>`). If others start contributing, it may move.
+- **The plugins move from `claude/local-plugins/` to `claude/plugins/`.** "local" described how they were loaded.
+- **The owner's machines declare the marketplace as a folder** in the synced `claude/settings.json`: `extraKnownMarketplaces.cmeeg` with `{ "source": "directory", "path": "@DOTFILES@" }`. Claude Code reads a folder marketplace's plugins in place, so edits take effect at the next session or `/reload-plugins`, as before.
+- **On everywhere** (in `enabledPlugins` in `claude/settings.json`): `workflow`, `writing`, `engineering`, `herdr`, `session-status`, `dev-proxy`. **Per project** (turned on in a project's settings): `typescript`, `nextjs`, `aspire`. Every plugin is listed in the marketplace, as one that isn't can't be loaded.
+- **Plugins have no `version`** in `plugin.json`, so each commit is a new version and nothing needs bumping. People using the marketplace from GitHub get a new commit with `claude plugin marketplace update cmeeg` and `claude plugin update <plugin>@cmeeg`.
+- **A shared project declares the marketplace from GitHub without a branch** (it follows `main`), limited with `sparsePaths` to `.claude-plugin` and `claude/plugins`. A branch (`ref`) is only for trying changes before they're merged.
+- **Working on a plugin:** on the owner's machines the folder declaration wins over a project's GitHub one, so every project, shared or not, uses the working copy. `claude --plugin-dir <path>` loads a working copy of one plugin for one session. To see what others get, run Claude Code with `CLAUDE_CONFIG_DIR` set to a throwaway folder.
+- **opencode is unchanged for now:** it still loads every plugin's skills from the `skills` list in `opencode.jsonc` (paths updated for the move). Whether opencode stays is a separate decision, recorded in `TODO.md`.
+
+### Basis (plugins as a marketplace)
+
+Tested on 2026-12-10 with Claude Code 2.1.341, against throwaway config folders (`CLAUDE_CONFIG_DIR`), a folder marketplace and a throwaway branch of this repo on GitHub.
+
+| Claim | Status | How |
+|---|---|---|
+| A `directory` source in user settings (`{ "source": "directory", "path": "<abs path>" }`, forward slashes on Windows) registers the marketplace at the next session start, and installs the plugins user settings turn on, with no install command | Verified | fresh config folder: `claude plugin list --json` showed the plugin enabled at user scope after one session |
+| Claude Code reads a folder marketplace's plugins in place, so edits need no reinstall | Verified | `readFromFolder` pointed at the source folder for both a plugin installed at session start and one installed with `claude plugin install`, though the latter also made an unused copy under `plugins/cache` |
+| Auto-installing doesn't write to `settings.json` | Verified | the test configs' `settings.json` was unchanged afterwards, so sync sees no drift from it |
+| A plugin turned on only in a project's settings isn't installed until `claude plugin install <plugin>@<marketplace> --scope local` (or `project`) runs in it; then it's on there and off elsewhere | Verified | `plugin list` from the project and from another folder; a session in each found the skill only in the project |
+| Without `version`, a plugin's version is the commit; `claude plugin marketplace update` then `claude plugin update` picks up a new commit, while a new session or the marketplace update alone doesn't | Verified | throwaway branch, second commit changed a skill's text; the version went from `8b37d161a636` to `930ed79c02dd` |
+| `ref` on a GitHub source follows that branch; `claude plugin marketplace add <owner>/<repo>#<branch> --sparse <paths…> --scope project` writes the whole declaration into the project's `settings.json` | Verified | the clone was on the branch; the settings diff showed `ref` and `sparsePaths` |
+| `sparsePaths` limits the clone to those folders plus the repo root's files; changing it in settings doesn't change a clone that already exists | Verified | file list of the clone; the changed list wasn't applied until the marketplace was added again |
+| A project's committed marketplace isn't added by a `-p` session; a session started with `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` adds it | Verified | the CLI's own message named the variable; the marketplace was registered after one such session |
+| An interactive session prompts a collaborator to add a project's marketplace | Unverified | from the docs; not tried. If it doesn't, the README's steps for collaborators stand on their own |
+| `claude plugin marketplace remove` deletes the marketplace's declaration from the project's committed `settings.json` and uninstalls its plugins | Verified | project `settings.json` was left with `"extraKnownMarketplaces": {}` |
+| When user settings declare `cmeeg` as a folder and a project declares it from GitHub, the folder wins, across sessions and marketplace updates | Verified | the skill answered with the folder copy's text in the project; three more sessions and an update didn't change it |
+| `--plugin-dir` replaces an installed plugin of the same name for one session | Verified | the session answered with the working copy's text |
+| A machine with an existing `~/.claude` installs the user-scope plugins at its first session after sync, as a fresh config does | Unverified | checked in the developer's live run on each machine; if not, `claude plugin install <plugin>@cmeeg` for each, which writes nothing new to `settings.json` |
+| `CLAUDE_CODE_PLUGIN_DIRS` left no install records to retire | Verified | no `@inline` ids in `~/.claude/plugins/installed_plugins.json` on the personal laptop |
 
 ## Parked ideas: local-only noise
 

@@ -169,8 +169,8 @@ Describe 'Placeholders on Windows' -Skip:(-not $IsWindows) {
   }
 
   It 'Expand-Placeholders writes forward slashes in a JSON string' {
-    $json = Expand-Placeholders '{"dirs":"@DOTFILES@/claude/local-plugins"}' 'C:/Users/x' 'C:/Users/x/.dotfiles'
-    $json | Should -BeExactly '{"dirs":"C:/Users/x/.dotfiles/claude/local-plugins"}'
-    ($json | ConvertFrom-Json).dirs | Should -BeExactly 'C:/Users/x/.dotfiles/claude/local-plugins'
+    $json = Expand-Placeholders '{"dirs":"@DOTFILES@/claude/plugins"}' 'C:/Users/x' 'C:/Users/x/.dotfiles'
+    $json | Should -BeExactly '{"dirs":"C:/Users/x/.dotfiles/claude/plugins"}'
+    ($json | ConvertFrom-Json).dirs | Should -BeExactly 'C:/Users/x/.dotfiles/claude/plugins'
   }
 }
