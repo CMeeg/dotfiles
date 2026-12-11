@@ -41,7 +41,7 @@ Ground rules for keeping them separate:
 
 * Use each install for files on its own filesystem. Don't run Windows Claude against `\\wsl$\...` paths, or WSL Claude against `/mnt/c/...`. Access across the boundary is slow, and git and line endings tend to misbehave.
 * Don't share one config directory between them. Don't symlink `%USERPROFILE%\.claude` into WSL, and don't point `CLAUDE_CONFIG_DIR` at the other side. Sessions, plugin caches and credentials use OS-specific paths and get corrupted if both installs write to them.
-* Each install auto-updates on its own and needs its own sign-in. Plugins and settings also have to be set up separately.
+* Each install auto-updates on its own and needs its own sign-in. Sync applies the same `settings.json` to both, including which plugins are turned on.
 * VS Code picks the install that matches the window: a Remote-WSL window uses the WSL install, and a local window uses the Windows one.
 * WSL appends the Windows `PATH`, so `claude.exe` is visible from WSL, but bash only matches the exact name `claude`. Typing `claude` in WSL still runs the Linux binary, which you can confirm with `which -a claude`.
 
@@ -159,10 +159,13 @@ Anyone can use these plugins in a project from GitHub. The marketplace follows `
 
 Whoever sets up the project runs these in it, then commits `.claude/settings.json`:
 
-* `claude plugin marketplace add CMeeg/dotfiles --sparse .claude-plugin claude/plugins --scope project`: declares the marketplace in the project's settings, cloning only the marketplace file and the plugins
+* `claude plugin marketplace add CMeeg/dotfiles --sparse .claude-plugin claude/plugins --scope project`: declares the marketplace in the project's settings. `--sparse` is recommended but not required: it limits each machine's clone to the marketplace file, the plugins and the repo root's files, rather than the whole repo
 * `claude plugin install <plugin>@cmeeg --scope project` for each plugin the project uses
 
-Each collaborator then runs `claude plugin install <plugin>@cmeeg --scope project` once per clone, for each plugin. A session started with `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` adds the marketplace first if it isn't added yet.
+Each collaborator, once per clone:
+
+1. Runs the same `claude plugin marketplace add CMeeg/dotfiles --sparse .claude-plugin claude/plugins --scope project`, which adds the marketplace on their machine and leaves the project's settings unchanged. Installing fails until it has.
+2. Runs `claude plugin install <plugin>@cmeeg --scope project` for each plugin the project uses, or installs them from `/plugin`. A plugin turned on only in the project's settings doesn't load on a machine until it's installed there.
 
 To pick up new commits, run `claude plugin marketplace update cmeeg` then `claude plugin update <plugin>@cmeeg`; a new session alone doesn't.
 

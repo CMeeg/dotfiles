@@ -63,7 +63,7 @@
   - `git status --short --ignored claude/plugins/session-status/.claude-plugin/types`: still ignored (`!!`).
   - Search the repo (excluding `docs/superpowers/plans/`, `docs/superpowers/specs/`, `.superpowers/` and `.git`) for `local-plugins` and `CLAUDE_CODE_PLUGIN_DIRS`: only `claude/README.md` and `AGENTS.md`, which Task 2 rewrites.
   - `pwsh ./sync.ps1 -NoPull -WhatIf`: only `~/.claude/settings.json` would change, plus opencode's config in WSL (its only target is Linux) (on the personal laptop, settings shows as a conflict, as it's an ignored local change).
-- [ ] **Checkpoint:** the developer reviews `git diff` and commits (left for the developer). Until Task 3's sync, new sessions on this machine load no plugins from the repo (the live env var points at the old folder), so Task 2 runs in the session that's already open, or the developer does Task 3's sync first.
+- [x] **Checkpoint:** the developer reviews `git diff` and commits (`7ece385`). Until Task 3's sync, new sessions on this machine load no plugins from the repo (the live env var points at the old folder), so Task 2 runs in the session that's already open, or the developer does Task 3's sync first.
 
 ### Task 2: Docs
 
@@ -74,10 +74,10 @@
   - "Config" example: drop the `env` block; show `extraKnownMarketplaces.cmeeg` with a comment.
   - "Skills": new skills go in `claude/plugins/<plugin>/skills/<name>/SKILL.md`; a new plugin also needs an entry in `.claude-plugin/marketplace.json` (the test fails until it has one), a decision on whether it's on everywhere (`enabledPlugins` in `claude/settings.json`), and its `skills/` folder in `opencode/opencode.jsonc`.
   - Rename "Local plugins" to "My plugins" and cover: which are on everywhere and which per project, and why; turning one on in a project for yourself (`claude plugin install <plugin>@cmeeg --scope local`, written to the project's `.claude/settings.local.json`) or off (`"<plugin>@cmeeg": false`); working on a plugin (edits apply at the next session or `/reload-plugins`; the folder declaration wins in shared projects; `claude --plugin-dir <path>` for one session; a throwaway `CLAUDE_CONFIG_DIR` to see what others get); the generated `.claude-plugin/types/` note, kept.
-  - New "Using these plugins in a shared project" for whoever sets it up and their collaborators: `claude plugin marketplace add CMeeg/dotfiles --sparse .claude-plugin claude/plugins --scope project`, then `claude plugin install <plugin>@cmeeg --scope project`, and commit `.claude/settings.json`; each collaborator runs the install once per clone (a session started with `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` adds the marketplace if it isn't added yet); updating with `claude plugin marketplace update cmeeg` and `claude plugin update <plugin>@cmeeg`; and that `claude plugin marketplace remove cmeeg` deletes the declaration from the committed settings.
+  - New "Using these plugins in a shared project" for whoever sets it up and their collaborators: `claude plugin marketplace add CMeeg/dotfiles --sparse .claude-plugin claude/plugins --scope project` (`--sparse` recommended but not required), then `claude plugin install <plugin>@cmeeg --scope project`, and commit `.claude/settings.json`; each collaborator, once per clone, runs the same `marketplace add` (which adds it on their machine and leaves the committed settings unchanged; installing fails until they have), then installs each plugin with the same command or from `/plugin`; updating with `claude plugin marketplace update cmeeg` and `claude plugin update <plugin>@cmeeg`; and that `claude plugin marketplace remove cmeeg` deletes the declaration from the committed settings.
 - [x] **Step 2: `AGENTS.md`.** The "Only commit hand-written Claude Code config" bullet: `claude/plugins/` in place of `local-plugins/`, and the last sentence becomes: `claude/plugins` isn't in `dotfiles.json`: Claude Code loads it from the repo as the `cmeeg` marketplace (`.claude-plugin/marketplace.json`, which lists every plugin; a new plugin needs an entry there), and opencode through its `skills` list. Add to the intro's placeholder sentence that the marketplace name `cmeeg` is the exception, with the GitHub repo in the commands for using it (the Global Constraints' exception). The "local plugin" wording elsewhere (`AGENTS.md`'s placeholder bullet, `lib/Manifest.psm1`'s `@DOTFILES@` comment, `opencode/README.md`) changes to match.
 - [x] **Step 3: Verify.** The search from Task 1 Step 5 finds nothing outside records. Every command in the README matches the spec's Basis.
-- [ ] **Checkpoint:** the developer reviews and commits (left for the developer).
+- [x] **Checkpoint:** the developer reviews and commits (`ff32d33`).
 
 ### Task 3: The live switch (the developer's runs)
 
@@ -90,18 +90,21 @@ The agent prepares each command and records results in this plan's Addenda and t
   - The session-status row rotates every 30 seconds (its option moved to the new id).
   - In a project that uses Next.js: `claude plugin install nextjs@cmeeg --scope local`; a session there lists `nextjs:` skills, a session in another folder doesn't.
   - opencode still lists the skills (in WSL, Step 3: opencode's config has only a Linux target).
-- [ ] **Step 3: WSL.** After the developer pushes and pulls in the WSL clone, the same sync (`~/.local/state/dotfiles/backup` for the undo) and Step 2's checks.
+- [x] **Step 3: WSL.** After the developer pushes and pulls in the WSL clone, the same sync (`~/.local/state/dotfiles/backup` for the undo) and Step 2's checks. 2026-12-11: the marketplace, settings, opencode's `skills` paths and the six installs passed; the first session (not signed in) wrote no install record, the next one did, with no fallback needed. Whether opencode lists the skills is unverified: opencode was signed out (see Addenda).
 - [ ] **Step 4: Work laptop**, when it next syncs: Step 1 and Step 2.
 - [ ] **Step 5:** Update the spec's Basis rows from Unverified to Verified, or record what was different and correct the spec and README.
 
 ### Task 4: Final review
 
-- [ ] **Step 1:** A subagent that hasn't seen the conversation reviews the branch against the spec's section, briefed with the Global Constraints. Check each finding; report the ones that hold with the fix.
-- [ ] **Step 2:** List what was deferred (this plan's Addenda, `TODO.md`'s opencode item) for the developer to decide on.
+- [x] **Step 1:** A subagent that hasn't seen the conversation reviews the branch against the spec's section, briefed with the Global Constraints. Check each finding; report the ones that hold with the fix.
+- [x] **Step 2:** List what was deferred (this plan's Addenda, `TODO.md`'s opencode item) for the developer to decide on.
 
 ## Addenda
 
 - **opencode** still loads every plugin's skills: in `TODO.md`, until the developer decides whether to remove it (2026-12-10).
+- **opencode listing the skills after the move is unverified** (2026-12-11): its config in WSL has the new `claude/plugins/…` paths, but opencode was signed out, so it wasn't opened. Check it next time opencode is signed in, or drop the check if opencode is removed.
+- **Untested README claims** (2026-12-11, from the final review), tried the same day in throwaway `CLAUDE_CONFIG_DIR`s (spec Basis): `"<plugin>@cmeeg": false` works. A collaborator's install fails until the marketplace is added on their machine; `claude plugin marketplace add` does that and leaves the committed settings unchanged, so the README's collaborator steps now start with it (decided 2026-12-11, replacing "start `claude` and trust the folder", which stays unverified in the spec's Basis).
+- **The marketplace isn't on `main` yet:** the README's GitHub command follows `main`, which doesn't have `.claude-plugin/marketplace.json` until this branch is merged. Until then a shared project has to use `CMeeg/dotfiles#feature/windows`.
 
 ## Basis
 

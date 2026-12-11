@@ -8,7 +8,8 @@ Describe 'Plugin marketplace' {
     $ErrorActionPreference = 'Stop'
 
     $marketplace = Get-Content -Raw "$PSScriptRoot/../.claude-plugin/marketplace.json" | ConvertFrom-Json
-    $manifests = @(Get-ChildItem -Directory "$PSScriptRoot/../claude/plugins" |
+    $folders = @(Get-ChildItem -Directory "$PSScriptRoot/../claude/plugins")
+    $manifests = @($folders |
         ForEach-Object { Join-Path $_.FullName '.claude-plugin/plugin.json' } |
         Where-Object { Test-Path $_ })
   }
@@ -17,9 +18,15 @@ Describe 'Plugin marketplace' {
     $marketplace.name | Should -BeExactly 'cmeeg'
   }
 
+  # Claude Code doesn't require a plugin.json, but the version test can only check plugins that have one.
+  It 'gives every plugin folder a plugin.json' {
+    foreach ($folder in $folders) {
+      Join-Path $folder.FullName '.claude-plugin/plugin.json' | Should -Exist -Because $folder.Name
+    }
+  }
+
   It 'lists every plugin folder, and only those' {
-    $folders = $manifests | ForEach-Object { Split-Path (Split-Path (Split-Path $_)) -Leaf } | Sort-Object
-    $marketplace.plugins.name | Sort-Object | Should -Be $folders
+    $marketplace.plugins.name | Sort-Object | Should -Be ($folders.Name | Sort-Object)
     foreach ($plugin in $marketplace.plugins) {
       $plugin.source | Should -BeExactly "./claude/plugins/$($plugin.name)"
     }
