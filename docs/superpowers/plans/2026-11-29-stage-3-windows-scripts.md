@@ -71,7 +71,7 @@ A move that keeps behaviour (spec: repo layout).
 - [x] **Step 4:** Run `pwsh -c 'Invoke-Pester tests'` on Linux (WSL clone): all pass. Run `git status` and check git shows the moves as renames once staged (`git diff -M --stat` after the developer stages).
 - [x] **Step 5:** `pwsh ./sync.ps1 -NoPull -WhatIf` in WSL: only `~/.claude/settings.json` and `~/.config/opencode/opencode.jsonc` would be written (the plugin path); nothing else.
 - [x] **Checkpoint:** the developer reviews and commits; after the commit, a real `pwsh ./sync.ps1 -NoPull` in WSL writes those two files and Claude Code and opencode still list the local plugins' skills.
-- [ ] **The developer's step on each Windows machine** (sync doesn't manage Windows files until Task 6): after pulling, change `CLAUDE_CODE_PLUGIN_DIRS` in `%USERPROFILE%\.claude\settings.json` by hand to the clone's `…/.dotfiles/claude/local-plugins` (forward slashes), or the local plugins stop loading there. Undo: put the old path back. Done on the personal laptop (2026-11-29); the work laptop still needs it.
+- [x] **The developer's step on each Windows machine** (sync doesn't manage Windows files until Task 6): after pulling, change `CLAUDE_CODE_PLUGIN_DIRS` in `%USERPROFILE%\.claude\settings.json` by hand to the clone's `…/.dotfiles/claude/local-plugins` (forward slashes), or the local plugins stop loading there. Undo: put the old path back. Done on the personal laptop (2026-11-29). Superseded for the work laptop (2026-12-11): the [plugin marketplace plan](./2026-12-10-plugin-marketplace.md) removed `CLAUDE_CODE_PLUGIN_DIRS` in favour of the `cmeeg` marketplace, and its Task 2 Step 4 covers the work laptop's next sync.
 
 ### Task 2: Prune the Linux retire steps and the stow hooks
 
@@ -86,7 +86,7 @@ Changes existing behaviour, agreed in the spec (retire steps).
 - [x] **Step 2:** Remove the steps and hooks listed in the spec (retire steps: "This changes existing code"); remove `Test-LinkInto` from `lib/Common.psm1` if nothing else calls it; keep `Resolve-PhysicalPath` (`Get-RepoDir` calls it) and `Resolve-LinkTarget` (`Resolve-PhysicalPath` calls it). `install.ps1`/`update.ps1`: `-SkipRetire` just prints its skip line.
 - [x] **Step 3:** Docs: delete `linux/README.md`'s "Migrating a stow machine" section and its lines about the retire steps removing Caddy, the low-ports sysctl and the Aspire .NET tool; `README.md` no longer mentions stow links. Keep `AGENTS.md`'s "To remove a tool" steps, saying a new step goes in `Get-RetireSteps`'s list, and drop "leftover stow links" from its `retire.ps1` row.
 - [x] **Step 4:** Run the suite on Linux: all pass. `pwsh ./install.ps1 -WhatIf` in WSL prints the retire heading with no steps.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 3: Paths on both OSes
 
@@ -115,7 +115,7 @@ Spec: placeholders and paths ("Home on Windows", "Paths inside the scripts use `
   - Run on Windows: these fail, and most existing sync tests fail too (no `windows` keys before the fixture change, `/` vs `\`).
 - [x] **Step 2:** Implement the interfaces above; normalise every path where it enters (`Get-HomeDir`, `Get-RepoDir`, `Resolve-TargetPath`, `GetFullPath` results, `Get-ChildItem` `FullName`s in `Get-AppliedTargets`, `Get-IgnoredTargets` and the managed-folder scan); replace `StartsWith(…, Ordinal)` and `[StringComparer]::Ordinal` sets for paths with the comparison helpers.
 - [x] **Step 3:** Run the whole suite on Windows and on Linux: all pass (on Windows, tests needing bash fakes are skipped with `-Skip:(-not $IsLinux)` until their Windows counterparts exist: the herdr, sshd and linger blocks, `fnm` and `Get-ToolBinDirectories`, the VS Code merge fake, the `Invoke-Step` and `Add-PathEntry` tests, the real-manifest test (Task 6 adds the Windows one) and the symlink test, as creating links on Windows needs Developer Mode).
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 4: Windows forms of the placeholders
 
@@ -135,7 +135,7 @@ Spec: placeholders and paths (forward slashes on apply; three forms on copy-back
   - Run: they fail.
 - [x] **Step 2:** Implement in `ConvertTo-PathToken`: on Windows build the three spellings from the `/` path and match them with `RegexOptions.IgnoreCase`; the lookahead adds `\\`. Linux keeps today's exact-case pattern.
 - [x] **Step 3:** Both suites pass.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 5: CRLF read as LF
 
@@ -153,7 +153,7 @@ Spec: sync on Windows ("Line endings").
   - Run: they fail.
 - [x] **Step 2:** Implement: `$live = ConvertTo-LfText (Read-TextFile $target)` wherever `Invoke-Sync` and `Update-CommittedBases` read a live file, and for new files under managed folders.
 - [x] **Step 3:** Both suites pass; the byte-exact unicode tests still pass.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 6: Windows manifest entries and config content
 
@@ -178,7 +178,7 @@ Spec: manifest and targets, per-machine values and secrets, the Terminal format 
   - The profile dot-sources `~/.secrets.ps1` when it exists and loses its Chocolatey block. It stays ASCII-only, as Windows PowerShell 5.1 now loads it too.
   - `claude/settings.json` `permissions.deny` gets `"Read(~/.secrets.ps1)"` after `"Read(~/.secrets)"`.
 - [x] **Step 4:** Both suites pass; `pwsh ./sync.ps1 -NoPull -WhatIf` on Windows lists the Windows targets and changes nothing (the developer runs it, or approves it as a read-only check).
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 7: Per-OS scripts and runner
 
@@ -202,7 +202,7 @@ Spec: installing and updating on Windows ("`Invoke-Step` picks its shell per OS"
   - Run: they fail.
 - [x] **Step 2:** Implement. `Invoke-WindowsInstall` and `Invoke-WindowsUpdate` start with retire, sync and setup-actions steps only; Tasks 8 to 10 add to them in the order the spec gives (retire → tools → sync → setup actions).
 - [x] **Step 3:** Both suites pass; `pwsh ./install.ps1 -WhatIf` and `pwsh ./update.ps1 -WhatIf` run cleanly in WSL with the same output as before this task.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 8: The winget package list
 
@@ -232,7 +232,7 @@ Spec: installing and updating on Windows (the list, updates, "Installed?").
   - Read-only check for the developer to approve: `Test-WingetInstalled` against the real winget for `jqlang.jq` (true) and `DenoLand.Deno` (false), confirming `--source winget` keeps the exit codes.
 - [x] **Step 2:** Implement; call `Install-WingetPackages (Get-WindowsPackages)` then `Update-ProcessPath` from `Invoke-WindowsInstall`, and `Update-WingetPackages` from `Invoke-WindowsUpdate`.
 - [x] **Step 3:** The Windows suite passes; `pwsh ./install.ps1 -WhatIf` on Windows lists the packages as installed or to install (read-only `winget list` calls; the developer approves the run).
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 9: Tools with their own installers and lookups
 
@@ -264,7 +264,7 @@ On Linux (`install.ps1`/`update.ps1`): `Install-Uv` (script with `UV_NO_MODIFY_P
   - Run: they fail.
 - [x] **Step 2:** Implement and add the calls to the Windows and Linux step lists.
 - [x] **Step 3:** Both suites pass; the `-WhatIf` runs on both OSes list the new steps.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 10: Windows setup actions and elevation
 
@@ -297,7 +297,7 @@ Spec: Windows settings as setup actions; admin prompts; per-machine values; Herd
   - Run: they fail.
 - [x] **Step 2:** Implement and call `Invoke-SetupActions` after sync on Windows.
 - [x] **Step 3:** Both suites pass.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 11: Windows retire steps
 
@@ -320,7 +320,7 @@ Spec: retire steps (Windows steps).
   - Run: they fail.
 - [x] **Step 2:** Implement.
 - [x] **Step 3:** Both suites pass.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 12: `bootstrap.ps1`
 
@@ -333,7 +333,7 @@ Spec: installing and updating on Windows (`bootstrap.ps1`).
 - [x] **Step 1:** Tests: `It 'parses in Windows PowerShell 5.1'` (`powershell.exe -NoProfile -Command` with `[Parser]::ParseFile`, zero errors); `It 'runs install.ps1 with the arguments when pwsh exists'` (a fake `pwsh` first on `PATH` that records its arguments). Also `It 'is ASCII only, …'`. Run: they fail.
 - [x] **Step 2:** Implement.
 - [x] **Step 3:** Tests pass.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 13: `windows/remove-chocolatey.ps1`
 
@@ -355,7 +355,7 @@ Spec: Chocolatey removal. Starts from the reviewed mock-up (kept in the session'
   - Run: they fail.
 - [x] **Step 2:** Implement.
 - [x] **Step 3:** Tests pass (done; also smoke-tested in Windows PowerShell 5.1 with the fakes). The developer runs `powershell -File windows\remove-chocolatey.ps1` (preview) as administrator on the personal laptop and checks every package is in the plan. Done 2026-11-29: all 64 packages are in the plan, winget sees every program to adopt, and only the `python315` and `jetbrainsmono` guards hold packages back.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 14: Docs
 
@@ -379,7 +379,7 @@ Spec: every section's "docs change" notes.
 - [x] **Step 5:** `linux/README.md`'s automated setup mentions uv and pnpm.
 - Also: `wsl/README.md` (sync applies `.wslconfig`, the repo's own Debian profile replaces the profile-copying steps, `install.ps1` installs WSL UI, `update.ps1` runs `wsl --update`), and `claude/README.md`'s Secrets list gets `~/.secrets.ps1`. `gitkraken/README.md` already named the Nerd Font on Windows, so it didn't change.
 - [x] **Step 6:** Check each changed file's CR count is 0 and links resolve.
-- [ ] **Checkpoint:** the developer reviews and commits.
+- [x] **Checkpoint:** the developer reviews and commits.
 
 ### Task 15: End-to-end checks (the developer's runs)
 
